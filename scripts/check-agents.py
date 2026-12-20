@@ -50,7 +50,7 @@ async def client(config, expected):
     async with stdio_client(params) as streams, ClientSession(*streams) as session:
         hello = await session.initialize()
         tools = await session.list_tools()
-        assert hello.serverInfo.version == "1.2.0"
+        assert hello.serverInfo.version == "1.3.0"
         assert {tool.name for tool in tools.tools} == expected
         print("PASS independent MCP stdio initialization", hello.protocolVersion, len(expected), "tools")
         yield session

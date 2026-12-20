@@ -1,7 +1,7 @@
 # External client. It can operate only windows whose PID matches the child
 # launched here with --trial. No desktop-wide clicks, keys, screenshots or clipboard.
 [CmdletBinding()]
-param([ValidateRange(1,10)][int]$Runs=1,[switch]$Handoff)
+param([ValidateRange(1,10)][int]$Runs=1,[switch]$Handoff,[switch]$Skills)
 Set-StrictMode -Version Latest
 $ErrorActionPreference='Stop'
 Add-Type -AssemblyName UIAutomationClient,UIAutomationTypes
@@ -27,7 +27,7 @@ function Wait-ForElement {
     throw "Timed out at $Purpose"
 }
 function Get-TrialControl {
-    param([string]$Id,[switch]$IncludeDisabled)
+    param([string]$Id,[switch]$IncludeDisabled,[int]$Limit=9000)
     $wanted=[System.Windows.Automation.PropertyCondition]::new($element::AutomationIdProperty,$Id)
     Wait-ForElement {
         $windows=$element::RootElement.FindAll($children,$script:onlyTrial)
@@ -35,7 +35,7 @@ function Get-TrialControl {
             $item=$window.FindFirst($desc,$wanted)
             if($null -ne $item -and $item.Current.ProcessId -eq $script:process.Id -and ($IncludeDisabled -or $item.Current.IsEnabled) -and !$item.Current.IsOffscreen) {return $item}
         }
-    } $Id
+    } $Id $Limit
 }
 function Invoke-TrialButton {
     param([string]$Id)
@@ -77,6 +77,26 @@ function Set-TrialAgentScope {
     $items[1].GetCurrentPattern([System.Windows.Automation.SelectionItemPattern]::Pattern).Select()
     $list.Collapse()
     if(!$items[1].GetCurrentPattern([System.Windows.Automation.SelectionItemPattern]::Pattern).Current.IsSelected){throw 'Failed to select authorized agents'}
+}
+function Invoke-TrialSkill {
+    param([string]$FolderPath)
+    $dir=Join-Path $FolderPath 'Library/test-client/skills/review-flow'
+    New-Item -ItemType Directory -Path $dir -Force | Out-Null
+    $source=Join-Path $dir 'SKILL.md'
+    $body="---`nname: review-flow`ndescription: Review the main flow.`n---`n核对主流程和异常反馈。"
+    [IO.File]::WriteAllText($source,$body,[Text.UTF8Encoding]::new($false))
+    $absolute=(Resolve-Path -LiteralPath $source).Path.ToLowerInvariant()
+    $digest=[Convert]::ToHexString([Security.Cryptography.SHA256]::HashData([Text.Encoding]::UTF8.GetBytes($absolute))).ToLowerInvariant()
+    $null=Get-TrialControl 'view-skills' -Limit 23000
+    Invoke-TrialButton 'view-skills'
+    Invoke-TrialButton "inspect-$digest"
+    $preview=Get-TrialControl 'skill-source'
+    $value=$preview.GetCurrentPattern([System.Windows.Automation.ValuePattern]::Pattern).Current
+    if(!$value.IsReadOnly -or $value.Value.Replace("`r","") -cne $body){throw 'Unexpected preview'}
+    Invoke-TrialButton 'confirm-import'
+    Wait-ForRecord 'review-flow'
+    if([IO.File]::ReadAllText($source) -cne $body){throw 'Changed source file'}
+    Write-Output 'PASS shipped skill reminder, source preview, explicit import and unmodified original'
 }
 function Invoke-TrialHandoff {
     param([string]$FolderPath,[string]$Mode)
@@ -194,7 +214,10 @@ for($i=0;$i -lt $Runs;$i++){
         Wait-ForRecord $inputText
         $script:deliveryMs=$null
         $mode='basic'
-        if ($Handoff -and $i -lt 3) {
+        if ($Skills) {
+            $mode='skills'
+            Invoke-TrialSkill $folder.FullName
+        } elseif ($Handoff -and $i -lt 3) {
             $mode=@('handoff','quick','personal')[$i]
             Invoke-TrialHandoff $folder.FullName $mode
         }
@@ -214,4 +237,5 @@ for($i=0;$i -lt $Runs;$i++){
     }
 }
 $report=[ordered]@{sha256=(Get-FileHash -LiteralPath $exe).Hash;measurements=$results}
-[IO.File]::WriteAllText((Join-Path $checks 'release.json'),($report | ConvertTo-Json -Depth 5),[Text.UTF8Encoding]::new($false))
+$name=if($Skills){'release-skills.json'}else{'release.json'}
+[IO.File]::WriteAllText((Join-Path $checks $name),($report | ConvertTo-Json -Depth 5),[Text.UTF8Encoding]::new($false))

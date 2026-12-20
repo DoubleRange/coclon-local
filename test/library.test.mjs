@@ -184,6 +184,7 @@ test('notices coalesce and honor quiet time, privacy, persistence, duplicate and
   clock+=3000
   assert.equal(tick().alert,undefined)
   lib.capture(hookToken,{...event,hook_event_name:'Stop',last_assistant_message:'我才意识到，这是 AI 的总结。'})
+  assert.equal(tick().nextDue,clock+1200)
   clock+=1500
   owner('settings',{alerts:false,showText:true})
   assert.equal(tick().alert,undefined)

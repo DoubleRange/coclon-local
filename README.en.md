@@ -2,7 +2,7 @@
 
 Keep your preferences, reference material and skills on Windows. An agent can suggest a change. You decide what to save, what to edit and which agents can read the result.
 
-**[Download for Windows x64](https://github.com/DoubleRange/coclon-local/releases/download/v1.2.0/coclon-local-1.2.0-windows-x64.zip)** · [Release and checksum](https://github.com/DoubleRange/coclon-local/releases/tag/v1.2.0) · [简体中文](README.md)
+**[Download for Windows x64](https://github.com/DoubleRange/coclon-local/releases/download/v1.3.0/coclon-local-1.3.0-windows-x64.zip)** · [Release and checksum](https://github.com/DoubleRange/coclon-local/releases/tag/v1.3.0) · [简体中文](README.md)
 
 The desktop interface is in Simplified Chinese. The offline rules focus on short Chinese prompts.
 
@@ -28,6 +28,10 @@ The desktop interface is in Simplified Chinese. The offline rules focus on short
 Each client must be able to start the local Windows process. The folder filter applies to automatic suggestions. Personal MCP tools can be available in other workspaces with the permissions you grant. Each approval for **已授权 Agent** records the current readers. Later connections do not inherit that grant. Legacy project grants and opt-in scene grants keep their existing rules.
 
 Project matching uses the local working directory and the submitted text. Optional background classification can extract a project name and suggest scenes from the text. The request omits the local project list and folder metadata. Review the suggested project before saving.
+
+## Review local agent skills
+
+Open **技能** to see existing skills from supported local directories. Select **查看** to read the original `SKILL.md` and optionally choose text references. Only **确认导入** adds a private copy. Changes require a new review. Share a saved copy separately if another agent should read it. No skill code is executed. Local discovery uses file metadata, runs independently of conversation hooks and model APIs, and can be disabled under **设置 → 发现本机技能**.
 
 ## Privacy and development
 

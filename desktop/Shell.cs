@@ -33,6 +33,9 @@ namespace Coclon {
         int offset;
         bool exiting;
         const int PageSize=20;
+        // Reuse unchanged controls while filtering a list. A page or library
+        // reload clears source labels, permissions and captured callbacks.
+        readonly Dictionary<string,UIElement> recordRows=new Dictionary<string,UIElement>();
         const string IdentityFilter="personal";
         readonly DispatcherTimer typing=new DispatcherTimer{Interval=TimeSpan.FromMilliseconds(115)};
         Map Settings { get {return state.M("settings");} }
@@ -178,6 +181,7 @@ namespace Coclon {
             sidebar.Children.Add(Scroll(main));
         }
         async Task ShowPage(string key) {
+            expandSkills=false;
             scene=project=query=category="";
             page=key;offset=0;filtersOpen=false;
             await Reload();
@@ -190,6 +194,7 @@ namespace Coclon {
             if(id!=epoch || exiting)return;
             var clients=page=="links"?await db.Call("detectClients"):null;
             if(id!=epoch || exiting)return;
+            recordRows.Clear();
             state=latest;Sidebar();UpdateTray();
             header.Children.Clear();view.Children.Clear();search=null;
             if(page=="settings") DisplaySettings();
@@ -264,8 +269,17 @@ namespace Coclon {
                 subtype=typed?category:"",projectId=project==IdentityFilter?"":project,personalOnly=project==IdentityFilter,scene,query,offset,limit=PageSize});
             if(id!=listSerial||tab!=epoch||exiting)return;
             if(offset>0 && result.N("count")<=offset){offset=(int)(Math.Max(0,result.N("count")-1)/PageSize)*PageSize;await LoadRows(false);scroll.ScrollToTop();return;}
+            Map detected=null;
+            if(page=="skill" && Settings.Yes("skillDiscovery") && offset==0 && category=="" && scene=="" && project==""){
+                detected=await db.Call("discoverSkills",new{viewed=query==""});
+                if(id!=listSerial||tab!=epoch||exiting)return;
+            }
             if(reset)scroll.ScrollToTop();
             view.Children.Clear();
+            if(detected!=null) {
+                ShowDiscovered(detected,result.N("count")>0);
+                if(result.N("count")==0 && (query!="" || detected.Rows("skills").Length>0))return;
+            }
             if(result.N("count")==0) {
                 if(project!="" || scene!="" || category!="" || query!="") {
                     view.Children.Add(Empty("Search","没有匹配的记录","换个关键词，或清除当前筛选。",Go("清除筛选",()=>ShowPage(page),"outline")));
@@ -281,8 +295,15 @@ namespace Coclon {
                 return;
             }
             var rows=result.Rows("items");
+            if(recordRows.Count+rows.Length>PageSize*4)recordRows.Clear();
             foreach(var item in rows) {
-                view.Children.Add(RecordRow(item));
+                string key=item.S("id")+"/"+item.N("revision");
+                UIElement control;
+                if(!recordRows.TryGetValue(key,out control)) {
+                    control=RecordRow(item);
+                    recordRows.Add(key,control);
+                }
+                view.Children.Add(control);
                 view.Children.Add(Line(0,0));
             }
             if(offset>0 || result.N("count")>rows.Length) {

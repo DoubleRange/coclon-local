@@ -37,6 +37,14 @@ namespace Coclon {
             var api=Go(model==null?"仅本机":Flat(model.Model,26)+(model.Since>0?" · 后台已启用":" · 手动使用"),ModelSettings,"muted","ChevronRight");
             Id(api,"configure-model","自定义模型 API");
             view.Children.Add(ListLine(Txt("自定义模型 API"),api));
+            var discover=new CheckBox{IsChecked=Settings.Yes("skillDiscovery"),VerticalAlignment=VerticalAlignment.Center};
+            Id(discover,"discover-skills","发现本机技能");
+            discover.Click+=async delegate{await Guard(async()=>{
+                await db.Call("settings",new{skillDiscovery=discover.IsChecked==true});
+                skillCheck=DateTime.UtcNow;
+                await Reload(true);
+            });};
+            view.Children.Add(ListLine(Col(Txt("发现本机技能"),Hint("检查 Agent 的技能目录，导入前由你确认。")),discover));
             if(modelError!="")view.Children.Add(Space(Txt(modelError,13,"warm"),6));
             view.Children.Add(Space(Heading("本机资料",19),20,0,11));
             view.Children.Add(Line(0,3));
@@ -47,7 +55,7 @@ namespace Coclon {
             var folder=Btn("打开文件夹",()=>OpenFolder(Bundle.Home),"muted","FolderOpen");
             view.Children.Add(ListLine(Txt("资料目录"),folder,7));
             var quit=Btn("退出可可龙",Quit,"muted");Id(quit,"quit");
-            var license=Tiny("可可龙  1.2.0",()=>OpenFolder(System.IO.Path.Combine(Bundle.Runtime,"vendor")),"Info");
+            var license=Tiny("可可龙  1.3.0",()=>OpenFolder(System.IO.Path.Combine(Bundle.Runtime,"vendor")),"Info");
             license.ToolTip="查看开源组件许可";
             view.Children.Add(Space(Apart(AtLeft(license),quit),20));
         }

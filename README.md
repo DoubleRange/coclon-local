@@ -2,7 +2,7 @@
 
 让不同的 AI Agent 用上你确认过的偏好、资料和技能。平时可可龙留在 Windows 托盘里，遇到值得留下的内容才会提醒你。
 
-**[下载 Windows x64 版](https://github.com/DoubleRange/coclon-local/releases/download/v1.2.0/coclon-local-1.2.0-windows-x64.zip)**　·　[版本与校验值](https://github.com/DoubleRange/coclon-local/releases/tag/v1.2.0)　·　[Agent 接入](docs/agents.md)　·　[English](README.en.md)
+**[下载 Windows x64 版](https://github.com/DoubleRange/coclon-local/releases/download/v1.3.0/coclon-local-1.3.0-windows-x64.zip)**　·　[版本与校验值](https://github.com/DoubleRange/coclon-local/releases/tag/v1.3.0)　·　[Agent 接入](docs/agents.md)　·　[English](README.en.md)
 
 <p align="center">
   <img src="docs/images/24-private.png" width="345" alt="后台提示是否要记住这个审美偏好，默认隐藏正文">
@@ -36,6 +36,17 @@
 四个新增客户端均用 Windows 真实命令行程序、隔离配置与本机模拟模型验证过。另测了 Claude Code 提交、本人修改确认、DeepSeek Harness 只读接手及撤回。未测试各客户端的图形界面和线上模型。[测试方法与版本](docs/client-tests.md)
 
 需要客户端能在同一台 Windows 电脑上启动本地进程。仅接受远程 URL 的客户端无法直接连接。[配置差异与两端验证](docs/agents.md)
+
+## 导入 Agent 已有的技能
+
+打开「技能」，在「本机技能」里点 **查看**，核对来源和 `SKILL.md` 原文。需要时选择参考文本，点 **确认导入** 才会存入技能库。新副本默认仅自己可见，要给其他 Agent 使用，可在记录里另行设置共享范围。
+
+<p align="center">
+  <img src="docs/images/skills-notice.png" width="318" alt="新技能合并为一条提醒">
+  <img src="docs/images/skills-review.png" width="430" alt="查看技能原文和来源后确认导入">
+</p>
+
+默认在本机检查技能目录，不需要 API 或对话事件。发现阶段只看目录和文件标记，提醒只显示数量。可在「设置 → 发现本机技能」关闭。更新需要重新确认，旧版保留。程序不运行技能脚本，也不会修改原文件。[支持的位置与限制](docs/agents.md)
 
 ## 日常使用需要 API 吗
 

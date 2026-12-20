@@ -246,6 +246,45 @@ namespace Coclon {
             Checks.Assert(Settings.N("pausedUntil")==0,"tray quiet setting resumed");
             Width=1060;Height=754;
         }
+        async Task DiscoveredSkillChecks(){
+            if(!Bundle.Isolated)throw new InvalidOperationException();
+            var body="---\r\nname: review-flow\r\ndescription: 检查界面主要流程和异常处理。\r\n---\r\n# 评审流程\r\n\r\n1. 检查主要任务能否完成。\r\n2. 检查出错时输入是否保留。\r\n3. 验证撤销。\r\n";
+            foreach(string client in new[]{"test-client","test-claude"}){
+                var dir=Directory.CreateDirectory(Path.Combine(Bundle.Home,client,"skills",client=="test-client"?"review-flow":"paper-check"));
+                File.WriteAllText(Path.Combine(dir.FullName,"SKILL.md"),client=="test-client"?body:"检查论文中的引用。",new UTF8Encoding(false));
+                File.WriteAllText(Path.Combine(dir.FullName,"ignore.txt"),"not selected");
+            }
+            var initial=(await db.Call("list",new{kind="skill",status="active"})).N("count");
+            var found=(await db.Call("discoverSkills")).Rows("skills");
+            Checks.Assert(found.Length==2,"isolated local skill detection");
+            var row=found.Single(x=>x.S("name")=="review-flow");
+            feedback.Visibility=Visibility.Collapsed;
+            Notify(new Map{{"count",2},{"localSkills",true}},false);
+            await Checks.Shot(popup,"skills-notice");
+            Checks.Assert(!Checks.Tree<TextBlock>(popup).Any(x=>x.Text.Contains("review-flow")),"skill notice omits folder names");
+            Checks.Press(Checks.Find<Button>(popup,"view-skills"));
+            string id="inspect-"+row.S("id");
+            await Checks.Until(()=>Checks.Tree<Button>(this).Any(b=>AutomationProperties.GetAutomationId(b)==id),"view discovered skills");
+            await Checks.Shot(this,"skills-local");
+            bool cancelled=false;
+            Inspect("导入技能",async sheet=>{
+                Checks.Assert(Checks.Find<TextBox>(sheet,"skill-source").IsReadOnly,"read-only skill preview");
+                await Checks.Shot(sheet,"skills-review");
+                Checks.Press(Checks.Named(sheet,"取消"));cancelled=true;
+            });
+            Checks.Press(Checks.Find<Button>(this,id));
+            await Checks.Until(()=>cancelled && OwnedWindows.Count==0,"cancel skill preview");
+            Checks.Assert((await db.Call("list",new{kind="skill",status="active"})).N("count")==initial,"cancel does not import");
+            Inspect("导入技能",async sheet=>{
+                Checks.Press(Checks.Find<Button>(sheet,"confirm-import"));
+                await Task.FromResult(0);
+            });
+            await ReviewSkill(row);
+            var match=(await db.Call("list",new{kind="skill",query="review-flow",status="active"})).Rows("items").Single();
+            var saved=await db.Call("detail",new{id=match.S("id")});
+            Checks.Assert(saved.S("scope")=="private" && saved.S("body")==body && saved.Rows("files").Length==0,"confirmed skill private with original bytes and no implicit attachments");
+            Checks.Assert((await db.Call("discoverSkills")).Rows("skills").Length==1,"only selected skill imported");
+        }
         async Task Materials(){
             var parent=Path.Combine(Bundle.Home,"发布前检查");
             var refs=Directory.CreateDirectory(Path.Combine(parent,"references")).FullName;

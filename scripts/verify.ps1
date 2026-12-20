@@ -29,6 +29,7 @@ try {
     if($LASTEXITCODE -ne 0){throw 'Benchmark failed'}
     & ./scripts/check-ui.ps1 -Packed -Timeout 105 | Select-Object -Last 8
     & ./scripts/check-release.ps1 -Handoff -Runs 3 | Tee-Object (Join-Path $check 'release.log')
+    & ./scripts/check-release.ps1 -Skills | Tee-Object (Join-Path $check 'release-skills.log')
     $report=Get-Content -Raw -LiteralPath (Join-Path $check 'release.json') | ConvertFrom-Json
     if($report.sha256 -ne $priorHash -or $priorHash -ne (Get-FileHash -LiteralPath 'release\可可龙.exe').Hash){throw 'The executable changed during verification.'}
     foreach($mode in 'handoff','quick','personal'){

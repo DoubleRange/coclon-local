@@ -213,6 +213,7 @@ namespace Coclon {
             PreviewAlert();await Checks.Shot(popup,"alert-example");popup.Close();
             Checks.Assert(second.S("id")!="","second client created");
             await Workflow();
+            await DiscoveredSkillChecks();
             await ProviderTests();
             await ScaleCheck();
             await CheckAutomaticReview();

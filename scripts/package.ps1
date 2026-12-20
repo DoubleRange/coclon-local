@@ -7,13 +7,13 @@ $ErrorActionPreference='Stop'
 $base=Split-Path -Parent $PSScriptRoot
 $release=Join-Path $base 'release'
 $exe=Join-Path $release '可可龙.exe'
-$target=Join-Path $release 'coclon-local-1.2.0-windows-x64.zip'
+$target=Join-Path $release 'coclon-local-1.3.0-windows-x64.zip'
 $evidence=Join-Path $base '.local\check\verified.json'
 if(!(Test-Path -LiteralPath $evidence)) {throw 'Please verify this build before packaging.'}
 $score=Get-Content -Raw -LiteralPath $evidence | ConvertFrom-Json
 if(!$score.pass -or $score.releaseSha256 -ne (Get-FileHash -LiteralPath $exe).Hash){throw 'Please verify this build before packaging.'}
 $utf=[Text.UTF8Encoding]::new($true)
-$license='COCLON Local 1.2.0   /   Third-party notices' + [Environment]::NewLine
+$license='COCLON Local 1.3.0   /   Third-party notices' + [Environment]::NewLine
 foreach($dep in 'node','diff','lucide','smol-toml','yaml','jsonc-parser'){
     $notice=[IO.File]::ReadAllText((Join-Path $base "vendor\$dep\LICENSE"))
     $license += ([Environment]::NewLine+'== '+$dep+' =='+[Environment]::NewLine+[Environment]::NewLine+$notice+[Environment]::NewLine)
