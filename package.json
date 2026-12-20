@@ -1,0 +1,17 @@
+{
+  "name": "coclon-local",
+  "version": "1.0.1",
+  "private": true,
+  "license": "MIT",
+  "type": "module",
+  "description": "Local knowledge and skills for AI agents with human approval on Windows",
+  "repository": "github:DoubleRange/coclon-local",
+  "engines": { "node": ">=22.13.0" },
+  "scripts": {
+    "test": "node --test",
+    "measure": "node scripts/measure.mjs",
+    "build": "pwsh -NoProfile -File scripts/build.ps1",
+    "verify": "pwsh -NoProfile -File scripts/verify.ps1",
+    "package": "pwsh -NoProfile -File scripts/package.ps1"
+  }
+}

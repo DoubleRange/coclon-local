@@ -1,0 +1,233 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using System.IO;
+using System.Threading.Tasks;
+using System.Windows;
+using System.Windows.Controls;
+using System.Windows.Input;
+using System.Windows.Media;
+using Forms=System.Windows.Forms;
+using Map=System.Collections.Generic.Dictionary<string,object>;
+
+namespace Coclon {
+    sealed partial class Shell {
+        static string Rights(Map link) {
+            return link.Yes("canPropose")?(link.Yes("canRead")?"可读、可建议":"仅可建议"):"仅可读";
+        }
+        static FrameworkElement ListLine(FrameworkElement left,FrameworkElement action,int pad=10) {
+            return Col(Space(Apart(left,action),pad,0,pad),Line(0,0));
+        }
+        static DockPanel LabelIcon(FrameworkElement text,string icon) {
+            var dock=new DockPanel();
+            dock.Children.Add(Space(IconOf(icon,18,"fade"),0,13,0,4));
+            text.VerticalAlignment=VerticalAlignment.Center;
+            dock.Children.Add(text);return dock;
+        }
+        void DisplayLinks() {
+            var connect=Go("连接 Agent",NewLink,"main","Plus");
+            Id(connect,"new-link");
+            header.Children.Add(Apart(Heading("连接与项目",28),connect));
+            view.Children.Add(Space(Heading("已授权的连接",18),27,0,8));
+            if(state.Rows("links").Length==0) {
+                view.Children.Add(Space(Hint("连接后，Agent 可以提交待确认建议。只有你选定共享的内容可被读取。"),7,0,21));
+            }
+            foreach(var link in state.Rows("links")) {
+                var lines=Col(One(link.S("name"),15,"ink",true),
+                    One(ProjectName(link.S("projectId"))+"  ·  "+Rights(link)+"  ·  "+(link.N("lastSeen")>0?link.Time("lastSeen"):link.N("lastHook")>0?link.Time("lastHook"):"等待接入"),13,"fade"));
+                var manage=Go("管理",()=>ManageLink(link),"muted","ChevronRight");
+                Id(manage,"manage-"+link.S("id"));
+                view.Children.Add(ListLine(LabelIcon(lines,"Plug"),manage,13));
+            }
+            var create=Go("新建项目",()=>ProjectEditor(null),"plain","FolderPlus");
+            Id(create,"new-project");
+            view.Children.Add(Space(Apart(Heading("本机项目",18),create),29,0,6));
+            foreach(var p in state.Rows("projects")) {
+                string projectId=p.S("id");
+                var isDefault=projectId==DefaultProject;
+                var action=Go("",()=>ProjectEditor(p),"muted","Pencil");
+                Id(action,"edit-project-"+projectId,"编辑项目 "+p.S("name"));action.ToolTip="编辑项目";
+                var right=Row();
+                if(isDefault) right.Children.Add(Space(Txt("默认",13,"pine"),0,16));
+                else right.Children.Add(Go("设为默认",async()=>{
+                    await db.Call("settings",new{lastProject=projectId});
+                    await Reload(true);Say("已设为默认项目");
+                },"muted"));
+                right.Children.Add(action);
+                view.Children.Add(ListLine(LabelIcon(One(p.S("name"),15,"ink",true),"Folder"),right,7));
+            }
+        }
+        async Task ProjectEditor(Map projectInfo) {
+            bool add=projectInfo==null;
+            var dialog=new Sheet(this,add?"新建项目":"编辑项目",486,325);
+            var name=Input(projectInfo.S("name"),"例如，短片计划",80);
+            Id(name,"project-name");
+            name.TextChanged+=delegate{dialog.Error.Visibility=Visibility.Collapsed;};
+            dialog.Add(Heading(dialog.Title),Field("项目名称",name),Space(Hint("项目用于隔开不同工作的资料和连接。"+(add?"新项目将设为默认。":"")),10));
+            dialog.Cancel();
+            var commit=dialog.ActionButton(add?"创建项目":"保存",async()=>{
+                if(add)await db.Call("project",new{name=name.Text});
+                else await db.Call("renameProject",new{id=projectInfo.S("id"),name=name.Text});
+                dialog.Done();
+            });
+            Id(commit,"save-project");commit.IsDefault=true;
+            dialog.Loaded+=delegate{name.Focus();name.SelectAll();};
+            dialog.ShowDialog();
+            if(dialog.Committed){await Reload(true);Say(add?"已创建并设为默认项目":"项目名称已更新");}
+        }
+        async Task ManageLink(Map link) {
+            var dialog=new Sheet(this,"管理连接",546,481);
+            var id=link.S("id");
+            dialog.Add(Heading(link.S("name")),Space(Hint(ProjectName(link.S("projectId"))+"  ·  "+Rights(link)),3),
+                Line(17,12),Txt("最近接入",14,"ink",true),Space(Hint(link.N("lastSeen")>0?link.Time("lastSeen"):"尚未接入。请重启客户端并核对连接是否启用。"),4));
+            if(link.S("folder")!="")dialog.Add(Space(Txt("自动发现",14,"ink",true),13),Hint(Bundle.Isolated && link.S("folder")==Bundle.Home?"临时工作目录":link.S("folder")),
+                Hint(link.N("lastHook")>0?"最近输入事件  "+link.Time("lastHook"):link.Yes("installed")?"尚未收到输入。请在 Codex 的 /hooks 中审核权限，并核对工作目录。":"尚未收到输入。请核对事件权限和工作目录。"));
+            if(link.Yes("canRead"))dialog.Add(Space(Txt("跨项目场景",14,"ink",true),13),
+                Hint(link.Join("scenes")==""?"未授权":link.Join("scenes")));
+            var detach=new CheckBox{Content="同时移除由可可龙写入的 Codex 配置",IsChecked=true,Visibility=link.Yes("installed")?Visibility.Visible:Visibility.Collapsed};
+            dialog.Add(Space(detach,12),Space(Hint("已交给对方的内容无法远程收回。要改变范围，请撤销并重新连接。"),7));
+            string note="已撤销连接";
+            var revoke=dialog.ActionButton("撤销连接",async()=>{
+                if(!Confirm(dialog,"撤销后，这个连接将立即无法继续读取和提交。已保存的资料不受影响。","撤销连接"))return;
+                if(link.Yes("installed") && detach.IsChecked==true) {
+                    try {await db.Call("detachCodex",new{id,confirm=true});}
+                    catch {note="授权已撤销，但配置文件有变化，请手动移除 coclon_"+id.Substring(0,8)+"。";}
+                }
+                await db.Call("revoke",new{id});
+                dialog.Done();
+            },"danger",null,true);
+            Id(revoke,"revoke");
+            dialog.Cancel("完成");dialog.ShowDialog();
+            if(dialog.Committed){await Reload(true);Say(note);}
+        }
+        async Task NewLink() {
+            var win=new Sheet(this,"连接 Agent",553,522);
+            var client=Select(new[]{new Choice("codex","Codex"),new Choice("claude","Claude Code"),new Choice("other","其他 MCP 客户端")});
+            var selected=Select(Projects(),DefaultProject);
+            var name=Input("","留空使用客户端名称",80);
+            var canRead=new CheckBox{Content="读取本项目已获准的内容",IsChecked=true};
+            var canPropose=new CheckBox{Content="提交待确认建议",IsChecked=true};
+            var hook=new CheckBox{Content="自动发现值得保留的内容"};
+            var note=Hint("仅处理指定文件夹下的新输入，不读取聊天历史。");
+            var folder=Input("","选择在 Agent 中工作的文件夹",1024);
+            var choose=Btn("选择",()=>{
+                using(var f=new Forms.FolderBrowserDialog{Description="选择允许处理新输入的工作目录",ShowNewFolderButton=false}){
+                    if(f.ShowDialog()==Forms.DialogResult.OK) folder.Text=f.SelectedPath;
+                }
+            },"outline","FolderOpen");
+            var field=Space(Apart(folder,Space(choose,0,0,0,7)),7);
+            var scenes=Input("","默认不共享其他项目的内容",860);
+            var sceneField=SceneField(scenes,"允许跨项目读取的场景");
+            var extras=Col(Field("连接名称",name),sceneField);
+            Id(client,"client");Id(selected,"link-project");Id(canRead,"link-read");Id(canPropose,"link-propose");Id(hook,"link-hook");
+            Id(folder,"link-folder");Id(scenes,"link-scenes");
+            Action changed=()=>{
+                bool enabled=canPropose.IsChecked==true&&KeyOf(client)!="other";
+                hook.IsEnabled=enabled;
+                if(!enabled)hook.IsChecked=false;
+                field.Visibility=hook.IsChecked==true?Visibility.Visible:Visibility.Collapsed;
+                note.Text=KeyOf(client)=="other"?"这个客户端仅使用 MCP 工具。":"仅处理指定文件夹下的新输入，不读取聊天历史。";
+                sceneField.IsEnabled=canRead.IsChecked==true;
+                if(hook.IsChecked==true)win.Height=Math.Min(SystemParameters.WorkArea.Height-40,590);
+            };
+            client.SelectionChanged+=delegate{changed();};
+            foreach(var toggle in new[]{canPropose,canRead,hook}){
+                toggle.Checked+=delegate{changed();};
+                toggle.Unchecked+=delegate{changed();};
+            }
+            changed();
+            win.Add(Heading("连接 Agent",24),Space(Hint("每个 Agent 独立授权，建议都要经你确认。"),5),
+                Space(Pair(Field("客户端",client),Field("所属项目",selected)),6),
+                Space(canRead,24,0,9),canPropose,Line(14,10),hook,Space(note,0,0,0,26),field,
+                Fold("更多选项",extras));
+            Map config=null;
+            win.Cancel();
+            var next=win.ActionButton("下一步",async()=>{
+                if(hook.IsChecked==true && String.IsNullOrWhiteSpace(folder.Text)){win.Fail("请先选择允许识别新输入的目录。");return;}
+                config=await db.Call("connect",new{
+                    projectId=KeyOf(selected),name=String.IsNullOrWhiteSpace(name.Text)?client.SelectedItem.ToString():name.Text.Trim(),
+                    canRead=canRead.IsChecked==true,canPropose=canPropose.IsChecked==true,scenes=Tags(scenes.Text),
+                    folder=hook.IsChecked==true?folder.Text.Trim():""
+                });
+                win.Done();
+            });
+            Id(next,"grant");
+            win.ShowDialog();
+            if(config==null)return;
+            bool accepted=false;
+            Exception error=null;
+            try {
+                string rights=canRead.IsChecked==true?(canPropose.IsChecked==true?"可读、可建议":"仅可读"):"仅可建议";
+                string noteText=selected.SelectedItem+"  ·  "+rights;
+                if(canRead.IsChecked==true && Tags(scenes.Text).Length>0)noteText+="  ·  "+scenes.Text;
+                accepted=SetupDialog(config,KeyOf(client),client.SelectedItem.ToString(),noteText);
+            }catch(Exception ex){error=ex;}
+            await db.Call("cancelSetup");
+            if(!accepted)await db.Call("revoke",new{id=config.S("id")});
+            await ShowPage("links");
+            if(error!=null)throw new InvalidOperationException(Entry.FailText(error));
+            if(accepted)Say("连接已创建。请重启客户端，并在客户端内审核所需权限。");
+        }
+        bool SetupDialog(Map config,string client,string label,string info){
+            bool codex=client=="codex", auto=codex && config.S("root")!="", withHooks=config.S("hooks")!="";
+            var win=new Sheet(this,"接入 "+label,575,auto?515:438);
+            win.Add(Heading(win.Title),Space(Hint(info),5));
+            if(auto) {
+                win.Add(Space(Txt(Bundle.Isolated?"临时体验只会写入隔离目录，退出后自动清理。":"确认后在下方目录添加连接，保留已有设置。",14,"ink"),20),
+                    Space(Hint(Bundle.Isolated?"临时资料目录   /   test-client":config.S("root")),3,0,10),
+                    Box(Apart(LabelIcon(One("config.toml"),"FileText"),Txt("添加连接",13,"warm")),"soft",10));
+                if(withHooks)win.Add(Space(Box(Apart(LabelIcon(One("hooks.json"),"FileText"),Txt("启用输入事件",13,"warm")),"soft",10),7));
+                win.Add(Space(Hint(withHooks?"重启 Codex 后，在 /hooks 中审核输入与结束事件。审核前不会自动发现。":"请在完成后重新启动客户端。"),14));
+            }
+            var formats=new List<Choice>();
+            if(codex)formats.Add(new Choice("codex","Codex · config.toml"));
+            if(client=="claude")formats.Add(new Choice("json","Claude Code · 连接"));
+            if(withHooks)formats.Add(new Choice("hooks",codex?"Codex · hooks.json":"Claude Code · 输入事件"));
+            if(client=="other")formats.Add(new Choice("json","通用 JSON"));
+            formats.Add(new Choice("entry","单个 MCP 服务"));
+            var select=Select(formats);
+            Id(select,"copy-type","配置格式");
+            var destination=Hint("");
+            var code=ReadOnly("",127);code.FontFamily=new FontFamily("Consolas, Microsoft YaHei UI");code.FontSize=12;
+            Id(code,"connection-text","连接配置，含密钥");
+            DataObject.AddCopyingHandler(code,(s,e)=>ExcludeFromHistory(e.DataObject));
+            code.IsVisibleChanged+=delegate{
+                code.Text=code.IsVisible?config.S(KeyOf(select)):"";
+                if(code.IsVisible)win.Height=Math.Min(SystemParameters.WorkArea.Height-36,auto?754:558);
+            };
+            var copied=Hint("");
+            Action update=()=>{
+                copied.Text="";code.Text=code.IsVisible?config.S(KeyOf(select)):"";
+                destination.Text=KeyOf(select)=="codex"?"添加至个人 config.toml 末尾。":
+                  KeyOf(select)=="hooks"?(codex?"合并到个人 hooks.json，启动后审核事件权限。":"合并到个人 .claude/settings.json 的 hooks 配置。"):
+                  KeyOf(select)=="entry"?"以 "+config.S("name")+" 为服务名，添加到客户端的 mcpServers。":
+                  "在客户端的私有配置中合并 mcpServers，保留其他服务。";
+            };
+            select.SelectionChanged+=delegate{update();};update();
+            var copy=Btn("复制配置",()=>{
+                try{Copy(config.S(KeyOf(select)));copied.Text="已复制，请粘贴到客户端。";}catch(Exception ex){win.Fail(Entry.FailText(ex));}
+            },auto?"outline":"main","Copy");
+            var accept=Btn("已手动配置",win.Done,auto?"accent":"main");
+            Id(accept,"accept-manual");
+            var manual=Col(Space(Hint("配置含连接密钥，仅显示一次。请勿公开或覆盖原有设置。"),auto?8:20),
+                Space(Apart(select,Space(copy,0,0,0,9)),15),Space(destination,8),
+                Fold("查看配置",Space(code,6)),Space(copied,6));
+            if(auto) {
+                manual.Children.Add(Space(Right(accept),5));
+                win.Add(Fold("手动配置",manual));
+            } else win.Add(manual);
+            win.Cancel("取消并撤销");
+            if(!auto)win.Footer.Children.Add(Space(accept,0,0,0,9));
+            if(auto) {
+                var apply=win.ActionButton(Bundle.Isolated?"模拟写入":"确认写入",async()=>{
+                    await db.Call("installCodex",new{id=config.S("id"),root=config.S("root"),confirm=true});
+                    win.Done();
+                });
+                Id(apply,"install-client");
+            }
+            win.ShowDialog();
+            code.Clear();
+            return win.Committed;
+        }
+    }
+}

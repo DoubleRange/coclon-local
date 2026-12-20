@@ -1,0 +1,22 @@
+# 本机交接中的开源组件
+
+## Windows 1.0.1 中的组合
+
+可可龙把本地笔记、技能包、版本对比与 Agent 工具放在同一审核流程里。下面区分随应用分发的代码、仅开发时使用的测试器，以及借鉴的设计。本项目自有代码使用 [MIT 许可](../LICENSE)，第三方组件保留各自许可。
+
+|来源|实际用于什么|随成品分发的部分|
+|---|---|---|
+|[Node.js 22.13.0](https://github.com/nodejs/node/tree/v22.13.0) 与 [SQLite](https://sqlite.org/index.html)|内置运行时提供 SQLite、进程管道、事务、本机检索和备份。构建时核对 node.exe 的固定摘要。|Windows x64 运行时以及 [上游综合声明](../vendor/node/LICENSE)，与 [v22.13.0 的许可文件](https://github.com/nodejs/node/blob/v22.13.0/LICENSE) 对照|
+|[smol-toml](https://github.com/squirrelchat/smol-toml) 1.9.1|在临时文本中分别解析合并前后的 Codex TOML，验证新增连接可被读取。按原样保留其他设置和注释。|[CommonJS 发行文件](../vendor/smol-toml/index.cjs) 与 [BSD 三条款许可](../vendor/smol-toml/LICENSE)|
+|[jsdiff](https://github.com/kpdecker/jsdiff) 5.2.0|使用 diffArrays 在审核页展示中文词组、标点和换行差异。过长内容退回完整原文。|[运行模块](../vendor/diff/index.mjs) 与 [BSD 三条款许可](../vendor/diff/LICENSE)|
+|[Lucide](https://github.com/lucide-icons/lucide) 1.8.0|从发行包取所需线性图标数据，用 WPF 图形控件渲染。书本应用图标由本项目独立绘制。|[图形数据](../vendor/lucide/desktop.json) 与 [ISC、Feather MIT 声明](../vendor/lucide/LICENSE)|
+|[MCP 官方 Python SDK](https://github.com/modelcontextprotocol/python-sdk)|独立协议客户端实际验证三会话、读取边界、附件与撤权。桌面运行无需 Python。|仅提供[测试脚本](../scripts/check-agents.py)，不附 SDK|
+|[Basic Memory](https://docs.basicmemory.com/concepts/knowledge-format/)、[Agent Skills](https://agentskills.io/specification)、[Mem0](https://github.com/mem0ai/mem0)|借鉴项目归属、Markdown 格式、按需读取技能文件、可追溯的变更。桌面端独立实现候选队列、审核、成对撤销和跨场景授权。|格式兼容与设计参考，不分发上述服务|
+
+随包的 JavaScript 依赖来自本机已有发行包，保留其许可。桌面应用本身使用 Windows 的 WPF 和 .NET Framework。启动时会校验运行目录文件与内置摘要是否一致。此检查不能代替发布者数字签名。
+
+### 接入和运行边界
+
+- [Codex MCP](https://developers.openai.com/codex/mcp/)、[事件信任](https://developers.openai.com/codex/hooks/)及 [App Server 协议](https://developers.openai.com/codex/app-server/)用于配置与隔离发现验证。本人点击确认才写入。程序不替用户信任事件。参考 [Claude Code 工具](https://code.claude.com/docs/en/mcp) 和 [事件](https://code.claude.com/docs/en/hooks)生成手动配置。
+- API 适配 [Chat Completions](https://developers.openai.com/api/reference/resources/chat/subresources/completions/methods/create) 和 [Responses](https://developers.openai.com/api/reference/resources/responses/methods/create)。兼容服务参考 [Ollama](https://docs.ollama.com/openai) 与 [DeepSeek](https://api-docs.deepseek.com/api/create-chat-completion)。只在回环模拟服务上验收，未测试这些提供商的真人账号或最新模型。
+- 配置使用 [Windows 当前用户数据保护](https://learn.microsoft.com/en-us/dotnet/api/system.security.cryptography.protecteddata?view=netframework-4.8.1)。手动复制连接时设置 [Windows 剪贴板排除标记](https://learn.microsoft.com/en-us/windows/win32/dataxchg/clipboard-formats)，第三方剪贴板软件仍可能访问。
