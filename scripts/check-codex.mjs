@@ -38,7 +38,7 @@ try{
   writeFileSync(configFile,'check_for_update_on_startup = false\ncli_auth_credentials_store = "file"\n[analytics]\nenabled = false\n')
   const version=run(['--version']).trim()
   console.log(version)
-  const grant=lib.owner('connect',{projectId:lib.owner('state').projects[0].id,name:'QA discovery',folder:work,canRead:true,canPropose:true})
+  const grant=lib.owner('connect',{automatic:true,name:'QA discovery',folder:work,canRead:true,canPropose:true})
   const config=configuration(join(dir,'Library'),grant)
   installCodex(home,config)
   const list=JSON.parse(run(['mcp','list','--json']))
@@ -68,7 +68,7 @@ try{
       return reply.result
     }finally{replies.delete(id);clearTimeout(timeout)}
   }
-  await ask('initialize',{clientInfo:{name:'coclon_check',title:'COCLON check',version:'1.1.1'},capabilities:{experimentalApi:true}})
+  await ask('initialize',{clientInfo:{name:'coclon_check',title:'COCLON check',version:'1.2.0'},capabilities:{experimentalApi:true}})
   send({method:'initialized',params:{}})
   const status=await ask('mcpServerStatus/list',{serverName:config.name})
   const service=status.data.find(s=>s.name===config.name)

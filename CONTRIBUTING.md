@@ -25,6 +25,7 @@ python -m venv .venv
 ./.venv/Scripts/Activate.ps1
 python -m pip install "mcp==1.8.1"
 ./scripts/verify.ps1
+node scripts/score.mjs
 ./scripts/package.ps1
 ```
 

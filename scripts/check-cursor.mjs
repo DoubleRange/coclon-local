@@ -179,8 +179,7 @@ async function turn(cwd,message) {
 }
 try{
   console.log('Cursor CLI', (await cli(work,'--version')).trim())
-  const projectId=(await owner('state')).projects[0].id
-  const config=await owner('connect',{client:'cursor',name:'Cursor',folder:work,projectId,canRead:true,canPropose:true})
+  const config=await owner('connect',{client:'cursor',name:'Cursor',folder:work,automatic:true,canRead:true,canPropose:true})
   connection=config.name
   const setup={id:config.id,root:config.root,confirm:true}
   assert.equal(config.root,join(home,'.cursor'))
@@ -204,7 +203,7 @@ try{
   assert.equal(alert.id,row.id)
   assert.ok(!alert.preview)
   console.log('PASS beforeSubmitPrompt, stop, private reminder and pending isolation')
-  const approved=await owner('decide',{id:row.id,revision:row.revision,action:'approve',scope:'project',changes:{body:edited}})
+  const approved=await owner('decide',{id:row.id,revision:row.revision,action:'approve',scope:'agents',changes:{body:edited}})
   const items=await turn(work,'请查询外景光线偏好。')
   assert.equal(items.length,1)
   assert.equal(items[0].body,edited)

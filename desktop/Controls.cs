@@ -49,7 +49,7 @@ namespace Coclon {
         protected static string Kind(string k) {
             return k=="judgment"?"生命叙事":k=="memory"?"知识库":k=="skill"?"技能":k=="archived"?"已归档":k=="settings"?"设置":k=="links"?"连接与项目":"待确认";
         }
-        protected static string Scope(string k) {return k=="scene"?"指定场景":k=="project"?"仅本项目":"仅自己";}
+        protected static string Scope(string k) {return k=="agents"?"已授权 Agent":k=="scene"?"指定场景":k=="project"?"仅本项目":"仅自己";}
         protected static string Status(string k){return k=="active"?"已保存":k=="archived"?"已归档":"待确认";}
         static readonly Map icons=(Map)new JavaScriptSerializer().DeserializeObject(Bundle.Text("icons"));
         static BitmapSource brand;

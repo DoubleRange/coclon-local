@@ -2,21 +2,21 @@
 
 Keep your preferences, reference material and skills on Windows. An agent can suggest a change. You decide what to save, what to edit and which agents can read the result.
 
-**[Download for Windows x64](https://github.com/DoubleRange/coclon-local/releases/download/v1.1.1/coclon-local-1.1.1-windows-x64.zip)** · [Release and checksum](https://github.com/DoubleRange/coclon-local/releases/tag/v1.1.1) · [简体中文](README.md)
+**[Download for Windows x64](https://github.com/DoubleRange/coclon-local/releases/download/v1.2.0/coclon-local-1.2.0-windows-x64.zip)** · [Release and checksum](https://github.com/DoubleRange/coclon-local/releases/tag/v1.2.0) · [简体中文](README.md)
 
 The desktop interface is in Simplified Chinese. The offline rules focus on short Chinese prompts.
 
 <p align="center">
   <img src="docs/images/24-private.png" width="345" alt="A private reminder with the original text hidden">
-  <img src="docs/images/08-review-simple.png" width="448" alt="Review an editing preference and choose who can use it">
+  <img src="docs/images/review-auto.png" width="448" alt="Review an editing preference and choose who can use it">
 </p>
 
 ## Getting started
 
 1. Extract the ZIP and launch `可可龙.exe`. The app requires Windows x64 and .NET Framework 4.8 or later. Node.js is bundled. The executable is unsigned.
-2. Select **连接 Agent**. Create a separate connection for each client. For a simple handoff, let one propose changes and the other read from the same project.
+2. Select **连接 Agent**. The app checks for five supported clients. Click **连接** beside a detected client. Allow the first to propose and the second to read. Each connection can work across multiple projects.
 3. Optionally enable **自动发现值得保留的内容** and pick a working folder. Click **下一步** and **确认接入** to merge the configuration. Restart the client and review its permissions. Close the main window to leave the app in the tray.
-4. Ask the first agent to use `coclon_propose`. Open **查看建议**, make any edits, select **仅本项目** for this project and click **确认入库**. The default is **仅自己** (private).
+4. Ask the first agent to use `coclon_propose`. Open **查看建议**, make any edits, review the suggested project, select **已授权 Agent** and check the list of readers and click **确认入库**. The default is **仅自己** (private).
 5. Ask the second agent to query the approved text with `coclon_recall`. Revoking access blocks future reads. It cannot retrieve copies already sent to an agent.
 
 ## Client support
@@ -25,7 +25,9 @@ The desktop interface is in Simplified Chinese. The offline rules focus on short
 - Tests used real Windows CLIs with isolated profiles. The four new clients used synthetic local model responses. Tests covered approval, recall, undo and removal, including a Claude Code to DeepSeek Harness handoff. Codex tests cover tool and event discovery with separate event replay. [Test scope and versions](docs/client-tests.md)
 - **Other local stdio MCP clients** can use the generated command, arguments and environment. They must call a tool to submit a suggestion. See the [client-specific guide](docs/agents.md).
 
-Each client must be able to start the local Windows process. The folder filter applies to automatic suggestions. Personal MCP tools can be available in other workspaces and use the granted project and scene permissions.
+Each client must be able to start the local Windows process. The folder filter applies to automatic suggestions. Personal MCP tools can be available in other workspaces with the permissions you grant. Each approval for **已授权 Agent** records the current readers. Later connections do not inherit that grant. Legacy project grants and opt-in scene grants keep their existing rules.
+
+Project matching uses the local working directory and the submitted text. Optional background classification can extract a project name and suggest scenes from the text. The request omits the local project list and folder metadata. Review the suggested project before saving.
 
 ## Privacy and development
 

@@ -2,21 +2,25 @@
 
 让不同的 AI Agent 用上你确认过的偏好、资料和技能。平时可可龙留在 Windows 托盘里，遇到值得留下的内容才会提醒你。
 
-**[下载 Windows x64 版](https://github.com/DoubleRange/coclon-local/releases/download/v1.1.1/coclon-local-1.1.1-windows-x64.zip)**　·　[版本与校验值](https://github.com/DoubleRange/coclon-local/releases/tag/v1.1.1)　·　[Agent 接入](docs/agents.md)　·　[English](README.en.md)
+**[下载 Windows x64 版](https://github.com/DoubleRange/coclon-local/releases/download/v1.2.0/coclon-local-1.2.0-windows-x64.zip)**　·　[版本与校验值](https://github.com/DoubleRange/coclon-local/releases/tag/v1.2.0)　·　[Agent 接入](docs/agents.md)　·　[English](README.en.md)
 
 <p align="center">
   <img src="docs/images/24-private.png" width="345" alt="后台提示是否要记住这个审美偏好，默认隐藏正文">
-  <img src="docs/images/08-review-simple.png" width="448" alt="本人审核短片的声音偏好，可编辑正文和可见范围">
+  <img src="docs/images/review-auto.png" width="448" alt="本人审核短片的声音偏好，可编辑正文和可见范围">
 </p>
 
-比如，剪片时你对第一个 Agent 说「以后做生活短片，转场时尽量保留自然的现场声」。你可以在提醒里补一句「人物对白除外」，只给当前项目使用。第二个获准读取的 Agent 能查到修改后的说法。原话留在本机，供你自己核对。
+比如，剪片时你对第一个 Agent 说「以后做生活短片，转场时尽量保留自然的现场声」。你可以在提醒里补一句「人物对白除外」，确认归属并选择「已授权 Agent」。已连接且允许读取的第二个 Agent 能查到修改后的说法。原话留在本机，供你自己核对。
 
 ## 第一次使用
 
 1. 解压上面的 ZIP，双击 `可可龙.exe`。需要 Windows x64 和 .NET Framework 4.8 或更高版本。无需注册或另装 Node.js、Python。程序尚未签名，Windows 可能提示来源未知。
-2. 想先看效果，点「预览提醒」。想接入工具，点「连接 Agent」，为每个客户端单独选择项目和读写权限。
+2. 想先看效果，点「预览提醒」。点「连接 Agent」会自动查找本机的五种客户端。找到后点「连接」，选择读写权限即可。
 3. 想收到提醒，勾选「自动发现值得保留的内容」，选择工作目录，点「下一步 → 确认接入」。重启客户端并按提示授权。关闭主窗口，程序会留在托盘。
-4. 收到提醒后点「查看建议」。默认仅自己可见。想交给第二个 Agent 时，选「仅本项目」并确认入库，给第二个连接同一项目的读取权限。
+4. 收到提醒后点「查看建议」。默认仅自己可见。想交给第二个 Agent 时，先接入它并允许读取，再选「已授权 Agent」，核对可读名单后确认入库。
+
+同一个 Agent 可以处理多个项目。每条建议都会单独归类，项目和场景都能在审核时改。可可龙先在本机匹配授权目录和正文。开启后台模型后，还会参考模型提取的项目名和场景。新项目要经你确认才会创建。
+
+![点击连接 Agent 后自动检测本机客户端，项目管理默认折叠](docs/images/discovery.png)
 
 ## 支持哪些 Agent
 
@@ -57,7 +61,7 @@
 
 ## 隐私边界
 
-**工作目录限制自动发现。** 个人级 MCP 工具也可能在客户端的其他工作区可用，能读什么由你授予的项目、场景和权限决定。候选先写入本机待确认区，未确认的内容不会通过 MCP 返回。规则面向简短中文，可能漏提或误判。普通数据库未额外加密。同一 Windows 用户下有文件读取权限的程序可以绕过应用内权限。模型设置由当前 Windows 账户保护。
+**工作目录限制自动发现。** 个人级 MCP 工具也可能在客户端的其他工作区可用，「已授权 Agent」只包含确认当时列出的连接。新连接不继承该名单。另行授权的场景和旧版项目连接仍按原范围读取。候选先写入本机待确认区，未确认的内容不会通过 MCP 返回。规则面向简短中文，可能漏提或误判。普通数据库未额外加密。同一 Windows 用户下有文件读取权限的程序可以绕过应用内权限。模型设置由当前 Windows 账户保护。
 
 客户端配置中含连接密钥，请勿提交、截图公开或粘贴给模型。退出可可龙只停止桌面提醒。要停用客户端访问，请到「连接与项目」撤销授权。
 

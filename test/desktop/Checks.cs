@@ -101,7 +101,14 @@ namespace Coclon {
             await QuietHours();
             Inspect("备份与恢复",async s=>{await Checks.Shot(s,"16-backup");s.Close();});
             await BackupDialog();
-            await ShowPage("links");
+            if(!Bundle.Isolated)throw new InvalidOperationException();
+            string testBin=Path.Combine(Bundle.Home,"test-bin");
+            Directory.CreateDirectory(testBin);
+            foreach(var file in new[]{"codex.cmd","cursor.exe","dsh.cmd"})File.WriteAllText(Path.Combine(testBin,file),"");
+            await ShowPage("pending");
+            Checks.Press(Checks.Named(this,"连接 Agent"));
+            await Checks.Until(()=>Checks.Tree<Button>(this).Any(b=>AutomationProperties.GetAutomationId(b)=="connect-cursor"),"inbox opens detected clients");
+            await Checks.Shot(this,"discovery");
             Inspect("新建项目",async s=>{
                 var box=Checks.Find<TextBox>(s,"project-name");
                 string duplicate=ProjectName(DefaultProject);
@@ -131,6 +138,7 @@ namespace Coclon {
             await NewLink();
             feedback.Visibility=Visibility.Collapsed;
             var linked=state.Rows("links").Single();
+            Checks.Assert(linked.Yes("automatic") && linked.S("projectId")=="","no project required for new client");
             Checks.Assert(linked.Yes("installed") && File.Exists(Path.Combine(Bundle.Home,"test-client","config.toml")) &&
                 File.Exists(Path.Combine(Bundle.Home,"test-client","hooks.json")),"write isolated config");
             await ShowPage("pending");
@@ -140,10 +148,20 @@ namespace Coclon {
             var second=await db.Call("connect",new{projectId=DefaultProject,name="Claude Code",canRead=true,canPropose=false});
             await Reload();
             await Checks.Shot(this,"12-connections");
+            bool scanned=false;
+            Inspect("连接 Agent",async s=>{
+                Checks.Assert(KeyOf(Checks.Find<ComboBox>(s,"client"))=="cursor","detected client preselected");
+                Checks.Assert(!Checks.Tree<ComboBox>(s).Any(box=>AutomationProperties.GetAutomationId(box)=="link-project"),"no project selector");
+                await Checks.Shot(s,"detected-cursor");
+                s.Close();scanned=true;
+            });
+            Checks.Press(Checks.Find<Button>(this,"connect-cursor"));
+            await Checks.Until(()=>scanned,"open detected client");
             Inspect("管理连接",async s=>{await Checks.Shot(s,"19-manage");s.Close();});
             await ManageLink(linked);
             Inspect("连接 Agent",async s=>{
-                Checks.Find<ComboBox>(s,"client").SelectedIndex=1;
+                var clients=Checks.Find<ComboBox>(s,"client");
+                clients.SelectedItem=clients.Items.Cast<Choice>().Single(c=>c.Key=="claude");
                 Inspect("接入 Claude Code",async config=>{
                     var code=Checks.Find<TextBox>(config,"connection-text");
                     Checks.Assert(!code.IsVisible && code.Text=="","manual connection text hidden by default");
@@ -197,6 +215,7 @@ namespace Coclon {
             await Workflow();
             await ProviderTests();
             await ScaleCheck();
+            await CheckAutomaticReview();
             tray.ContextMenuStrip.Items[tray.ContextMenuStrip.Items.Count-1].PerformClick();
             Checks.Assert(exiting,"D10 exit from tray");
         }

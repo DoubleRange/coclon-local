@@ -67,16 +67,16 @@ function Switch-TrialCheckbox {
     $toggle=$box.GetCurrentPattern([System.Windows.Automation.TogglePattern]::Pattern)
     $toggle.Toggle()
 }
-function Set-TrialProjectScope {
+function Set-TrialAgentScope {
     $selector=Get-TrialControl 'edit-access'
     $list=$selector.GetCurrentPattern([System.Windows.Automation.ExpandCollapsePattern]::Pattern)
     $list.Expand()
     $items=$selector.FindAll($desc,[System.Windows.Automation.PropertyCondition]::new(
         $element::ControlTypeProperty,[System.Windows.Automation.ControlType]::ListItem))
-    if($items.Count -ne 3 -or $items[1].Current.Name -ne '仅本项目'){throw 'Unknown scope options'}
+    if($items.Count -ne 3 -or $items[1].Current.Name -ne '已授权 Agent'){throw 'Unknown scope options'}
     $items[1].GetCurrentPattern([System.Windows.Automation.SelectionItemPattern]::Pattern).Select()
     $list.Collapse()
-    if(!$items[1].GetCurrentPattern([System.Windows.Automation.SelectionItemPattern]::Pattern).Current.IsSelected){throw 'Failed to select project'}
+    if(!$items[1].GetCurrentPattern([System.Windows.Automation.SelectionItemPattern]::Pattern).Current.IsSelected){throw 'Failed to select authorized agents'}
 }
 function Invoke-TrialHandoff {
     param([string]$FolderPath,[string]$Mode)
@@ -150,7 +150,7 @@ function Invoke-TrialHandoff {
     $text=$edit.GetCurrentPattern([System.Windows.Automation.ValuePattern]::Pattern).Current.Value
     if ($text.Trim() -ne '以后剪辑短片时，我偏好自然的现场声。'){throw 'Unexpected original input'}
     Set-TrialText 'edit-body' '短片转场时保留现场声，人物对白除外。'
-    Set-TrialProjectScope
+    Set-TrialAgentScope
     Invoke-TrialButton 'commit'
     $null=Get-TrialControl 'undo-receipt'
     & python -B $tool $FolderPath 'edited'

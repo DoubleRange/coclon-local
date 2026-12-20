@@ -73,6 +73,26 @@ namespace Coclon {
             Checks.Assert(save.Focusable && share.Focusable && body.Focusable && AutomationProperties.GetName(save)!="" &&
                 AutomationProperties.GetName(body)!="" && AutomationProperties.GetName(share)!="","E3 name and keyboard navigation");
         }
+        async Task CheckAutomaticReview(){
+            await ShowPage("pending");
+            var agent=await db.Call("connect",new{name="Cursor",automatic=true,canRead=true,canPropose=true,folder=Bundle.Home});
+            await Fire(agent,"UserPromptSubmit","以后剪辑短片计划时，我偏好保留海浪原声。");
+            await Reload();
+            var item=(await db.Call("list",new{status="pending",query="海浪原声"})).Rows("items").Single();
+            Inspect("确认建议",async sheet=>{
+                EditorCheck(sheet);
+                var folder=Checks.Find<ComboBox>(sheet,"edit-project");
+                var access=Checks.Find<ComboBox>(sheet,"edit-access");
+                Checks.Assert(ProjectName(KeyOf(folder))=="短片计划" && KeyOf(access)=="private","project inference leaves visibility private");
+                await Checks.Shot(sheet,"review-auto");
+                folder.SelectedItem=folder.Items.Cast<Choice>().Single(c=>c.Key==DefaultProject);
+                access.SelectedItem=access.Items.Cast<Choice>().Single(c=>c.Key=="agents");
+                Checks.Press(Checks.Find<Button>(sheet,"commit"));
+            });
+            await OpenRecord(item.S("id"));
+            var saved=await db.Call("detail",new{id=item.S("id")});
+            Checks.Assert(saved.S("projectId")==DefaultProject && saved.S("scope")=="agents","change project and approve independently");
+        }
         async Task Workflow(){
             var pid=DefaultProject;
             var agent=await db.Call("connect",new{name="Codex",canRead=true,canPropose=true,projectId=pid,folder=Bundle.Home,scenes=new[]{"视频创作"}});

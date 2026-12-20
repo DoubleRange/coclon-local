@@ -24,24 +24,41 @@ namespace Coclon {
             text.VerticalAlignment=VerticalAlignment.Center;
             dock.Children.Add(text);return dock;
         }
-        void DisplayLinks() {
-            var connect=Go("连接 Agent",NewLink,"main","Plus");
-            Id(connect,"new-link");
-            header.Children.Add(Apart(Heading("连接与项目",28),connect));
-            view.Children.Add(Space(Heading("已授权的连接",18),27,0,8));
-            if(state.Rows("links").Length==0) {
-                view.Children.Add(Space(Hint("连接后，Agent 可以提交待确认建议。只有你选定共享的内容可被读取。"),7,0,21));
-            }
-            foreach(var link in state.Rows("links")) {
+        static string LinkScope(Map link) {
+            return link.Yes("automatic")?"自动归类":"限定项目";
+        }
+        string LinkInfo(Map link) {
+            return LinkScope(link)+(link.Yes("automatic")?"":" · "+ProjectName(link.S("projectId")))+"  ·  "+Rights(link);
+        }
+        void DisplayLinks(Map[] clients) {
+            var refresh=Go("重新检测",()=>Reload(),"muted","RefreshCw");
+            Id(refresh,"rescan");
+            header.Children.Add(Apart(Heading("连接与项目",28),refresh));
+            var links=state.Rows("links");
+            var found=clients.Where(c=>c.S("status")!="missing").ToArray();
+            view.Children.Add(Space(Heading("本机 Agent",18),27,0,8));
+            foreach(var link in links) {
                 var lines=Col(One(link.S("name"),15,"ink",true),
-                    One(ProjectName(link.S("projectId"))+"  ·  "+Rights(link)+"  ·  "+(link.N("lastSeen")>0?link.Time("lastSeen"):link.N("lastHook")>0?link.Time("lastHook"):"等待接入"),13,"fade"));
+                    One(LinkInfo(link)+"  ·  "+(link.N("lastSeen")>0?link.Time("lastSeen"):link.N("lastHook")>0?link.Time("lastHook"):"等待接入"),13,"fade"));
                 var manage=Go("管理",()=>ManageLink(link),"muted","ChevronRight");
                 Id(manage,"manage-"+link.S("id"));
                 view.Children.Add(ListLine(LabelIcon(lines,"Plug"),manage,13));
             }
+            foreach(var c in found.Where(c=>!links.Any(l=>l.S("client")==c.S("id")))) {
+                string id=c.S("id");
+                var lines=Col(One(c.S("name"),15,"ink",true),One(c.S("status")=="application"?"已检测到":"发现本机配置",13,"fade"));
+                var add=Go("连接",()=>NewLink(id),"outline");
+                Id(add,"connect-"+id,"连接 "+c.S("name"));
+                view.Children.Add(ListLine(LabelIcon(lines,"Plug"),add,13));
+            }
+            if(links.Length==0 && found.Length==0)
+                view.Children.Add(Space(Hint("未发现本机客户端。仍可手动选择，或安装后重新检测。"),8,0,7));
+            var connect=Go(found.Length==0?"连接 Agent":"其他客户端",NewLink,"plain","Plus");
+            Id(connect,"new-link");
+            view.Children.Add(Space(AtLeft(connect),9,0,13));
             var create=Go("新建项目",()=>ProjectEditor(null),"plain","FolderPlus");
             Id(create,"new-project");
-            view.Children.Add(Space(Apart(Heading("本机项目",18),create),29,0,6));
+            var projects=Col(Apart(Hint("每条建议自动归类，确认时可调整。"),create));
             foreach(var p in state.Rows("projects")) {
                 string projectId=p.S("id");
                 var isDefault=projectId==DefaultProject;
@@ -54,8 +71,9 @@ namespace Coclon {
                     await Reload(true);Say("已设为默认项目");
                 },"muted"));
                 right.Children.Add(action);
-                view.Children.Add(ListLine(LabelIcon(One(p.S("name"),15,"ink",true),"Folder"),right,7));
+                projects.Children.Add(ListLine(LabelIcon(One(p.S("name"),15,"ink",true),"Folder"),right,7));
             }
+            view.Children.Add(Fold("项目管理",projects,false,"Folder"));
         }
         async Task ProjectEditor(Map projectInfo) {
             bool add=projectInfo==null;
@@ -63,7 +81,7 @@ namespace Coclon {
             var name=Input(projectInfo.S("name"),"例如，短片计划",80);
             Id(name,"project-name");
             name.TextChanged+=delegate{dialog.Error.Visibility=Visibility.Collapsed;};
-            dialog.Add(Heading(dialog.Title),Field("项目名称",name),Space(Hint("项目用于隔开不同工作的资料和连接。"+(add?"新项目将设为默认。":"")),10));
+            dialog.Add(Heading(dialog.Title),Field("项目名称",name),Space(Hint("项目用于整理资料，同一个 Agent 可以参与多个项目。"),10));
             dialog.Cancel();
             var commit=dialog.ActionButton(add?"创建项目":"保存",async()=>{
                 if(add)await db.Call("project",new{name=name.Text});
@@ -78,7 +96,7 @@ namespace Coclon {
         async Task ManageLink(Map link) {
             var dialog=new Sheet(this,"管理连接",546,481);
             var id=link.S("id");
-            dialog.Add(Heading(link.S("name")),Space(Hint(ProjectName(link.S("projectId"))+"  ·  "+Rights(link)),3),
+            dialog.Add(Heading(link.S("name")),Space(Hint(LinkInfo(link)),3),
                 Line(17,12),Txt("最近接入",14,"ink",true),Space(Hint(link.N("lastSeen")>0?link.Time("lastSeen"):"尚未接入。请重启客户端并核对连接是否启用。"),4));
             if(link.S("folder")!="")dialog.Add(Space(Txt("自动发现",14,"ink",true),13),
                 Space(Hint(link.N("lastHook")>0?"最近输入  "+link.Time("lastHook"):SetupHint(link.S("client"),true)),4),
@@ -111,14 +129,31 @@ namespace Coclon {
                 default:return "请检查客户端授权和工作目录。";
             }
         }
-        async Task NewLink() {
-            var win=new Sheet(this,"连接 Agent",553,522);
-            var client=Select(new[]{new Choice("codex","Codex"),new Choice("claude","Claude Code"),
-                new Choice("cursor","Cursor"),new Choice("hermes","Hermes Agent"),
-                new Choice("dsh","DeepSeek Harness"),new Choice("other","其他 MCP 客户端")});
-            var selected=Select(Projects(),DefaultProject);
+        Task NewLink() {return NewLink("");}
+        async Task NewLink(string requested) {
+            var win=new Sheet(this,"连接 Agent",553,553);
+            var client=Select(new Choice[0]);
+            var labels=new Dictionary<string,string>{{"other","其他 MCP 客户端"}};
+            var status=Hint("正在检测本机客户端…");
+            Func<Task> scan=async()=>{
+                var clients=(await db.Call("detectClients")).Rows("clients");
+                string preferred=KeyOf(client)==""?requested:KeyOf(client);
+                var ordered=clients.OrderBy(c=>c.S("status")=="application"?0:c.S("status")=="profile"?1:2).ToArray();
+                int count=ordered.Count(c=>c.S("status")!="missing");
+                status.Text=count>0?"本机发现 "+count+" 个客户端或配置":"未检测到客户端，可手动选择";
+                client.Items.Clear();
+                foreach(var c in ordered) {
+                    labels[c.S("id")]=c.S("name");
+                    string suffix=c.S("status")=="profile"?"  ·  发现配置":c.S("status")=="application"?"  ·  已检测到":"";
+                    client.Items.Add(new Choice(c.S("id"),c.S("name")+suffix));
+                }
+                client.Items.Add(new Choice("other","其他 MCP 客户端"));
+                client.SelectedIndex=Math.Max(0,client.Items.Cast<Choice>().ToList().FindIndex(c=>c.Key==preferred));
+            };
+            await scan();
+            var refresh=Go("重新检测",scan,"muted","RefreshCw");Id(refresh,"rescan-clients");
             var name=Input("","留空使用客户端名称",80);
-            var canRead=new CheckBox{Content="读取本项目已批准的内容",IsChecked=true};
+            var canRead=new CheckBox{Content="读取我明确共享给 Agent 的内容",IsChecked=true};
             var canPropose=new CheckBox{Content="提交待确认建议",IsChecked=true};
             var hook=new CheckBox{Content="自动发现值得保留的内容"};
             var note=Hint("仅处理指定文件夹下的新输入，不读取聊天历史。");
@@ -133,7 +168,7 @@ namespace Coclon {
             var scenes=Input("","默认不共享其他项目的内容",860);
             var sceneField=SceneField(scenes,"允许跨项目读取的场景");
             var extras=Col(Field("连接名称",name),sceneField);
-            Id(client,"client");Id(selected,"link-project");Id(canRead,"link-read");Id(canPropose,"link-propose");Id(hook,"link-hook");
+            Id(client,"client","客户端");Id(canRead,"link-read");Id(canPropose,"link-propose");Id(hook,"link-hook");
             Id(folder,"link-folder");Id(scenes,"link-scenes");
             Action changed=()=>{
                 bool enabled=canPropose.IsChecked==true&&KeyOf(client)!="other";
@@ -143,7 +178,7 @@ namespace Coclon {
                 note.Text=KeyOf(client)=="other"?"这个客户端仅使用 MCP 工具。":
                   KeyOf(client)=="cursor"?"选择工作区根目录。多目录窗口不自动发现。":"仅识别所选文件夹里的新输入，不读取聊天历史。";
                 sceneField.IsEnabled=canRead.IsChecked==true;
-                if(hook.IsChecked==true)win.Height=Math.Min(SystemParameters.WorkArea.Height-40,590);
+                win.Height=Math.Min(SystemParameters.WorkArea.Height-40,hook.IsChecked==true?614:553);
             };
             client.SelectionChanged+=delegate{changed();};
             foreach(var toggle in new[]{canPropose,canRead,hook}){
@@ -151,8 +186,8 @@ namespace Coclon {
                 toggle.Unchecked+=delegate{changed();};
             }
             changed();
-            win.Add(Heading("连接 Agent",24),Space(Hint("每个 Agent 独立授权，建议都要经你确认。"),5),
-                Space(Pair(Field("客户端",client),Field("所属项目",selected)),6),
+            win.Add(Heading("连接 Agent",24),Space(Apart(status,refresh),9),
+                Space(client,6),Space(Hint("每条建议自动归类，由你确认。"),7),
                 Space(canRead,24,0,9),canPropose,Line(14,10),hook,field,Space(note,5,0,0,26),
                 Fold("更多选项",extras));
             Map config=null;
@@ -160,7 +195,7 @@ namespace Coclon {
             var next=win.ActionButton("下一步",async()=>{
                 if(hook.IsChecked==true && String.IsNullOrWhiteSpace(folder.Text)){win.Fail("请先选择允许识别新输入的目录。");return;}
                 config=await db.Call("connect",new{
-                    client=KeyOf(client),projectId=KeyOf(selected),name=String.IsNullOrWhiteSpace(name.Text)?client.SelectedItem.ToString():name.Text.Trim(),
+                    client=KeyOf(client),automatic=true,name=String.IsNullOrWhiteSpace(name.Text)?labels[KeyOf(client)]:name.Text.Trim(),
                     canRead=canRead.IsChecked==true,canPropose=canPropose.IsChecked==true,scenes=Tags(scenes.Text),
                     folder=hook.IsChecked==true?folder.Text.Trim():""
                 });
@@ -173,9 +208,9 @@ namespace Coclon {
             Exception error=null;
             try {
                 string rights=canRead.IsChecked==true?(canPropose.IsChecked==true?"可读、可建议":"仅可读"):"仅可建议";
-                string noteText=selected.SelectedItem+"  ·  "+rights;
+                string noteText="自动归类  ·  "+rights;
                 if(canRead.IsChecked==true && Tags(scenes.Text).Length>0)noteText+="  ·  "+scenes.Text;
-                accepted=SetupDialog(config,KeyOf(client),client.SelectedItem.ToString(),noteText);
+                accepted=SetupDialog(config,KeyOf(client),labels[KeyOf(client)],noteText);
             }catch(Exception ex){error=ex;}
             await db.Call("cancelSetup");
             if(!accepted)await db.Call("revoke",new{id=config.S("id")});

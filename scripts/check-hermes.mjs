@@ -98,10 +98,9 @@ try {
   await once(server,'listening')
   env.OPENAI_API_KEY='synthetic-local'
   env.OPENAI_BASE_URL='http://127.0.0.1:'+server.address().port+'/v1'
-  const projectId=(await owner('state')).projects[0].id
-  mkdirSync(root)
+  mkdirSync(root,{recursive:true})
   writeFileSync(join(root,'config.yaml'),'model:\n  default: gpt-4o\n  provider: custom\n  base_url: '+env.OPENAI_BASE_URL+'\ngateway:\n  unmanaged_idle_exit_seconds: 3\ntools:\n  tool_search:\n    enabled: "off"\n')
-  const grant=await owner('connect',{name:'Hermes Agent',client:'hermes',projectId,canRead:true,canPropose:true,folder:work})
+  const grant=await owner('connect',{name:'Hermes Agent',client:'hermes',automatic:true,canRead:true,canPropose:true,folder:work})
   assert.equal(grant.root,root)
   await owner('installClient',{id:grant.id,root,confirm:true})
   const first=await run(prompt)
@@ -119,7 +118,7 @@ try {
   assert(!alert.preview)
   const row=pending.items[0]
   console.log('PASS real Hermes turn ended and the private reminder is ready')
-  const saved=await owner('decide',{id:row.id,revision:row.revision,action:'approve',scope:'project',changes:{body:edited}})
+  const saved=await owner('decide',{id:row.id,revision:row.revision,action:'approve',scope:'agents',changes:{body:edited}})
   const second=await run('请查询短片的声音要求。')
   assert(second?.includes(edited) && !second.includes(prompt))
   console.log('PASS real Hermes MCP tool returned only the approved revision')

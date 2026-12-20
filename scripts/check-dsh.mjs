@@ -48,8 +48,7 @@ function run(args, cwd = work) {
 try {
   mkdirSync(work)
   console.log('DeepSeek Harness',run(['--version']).trim())
-  const projectId = (await owner('state')).projects[0].id
-  const config = await owner('connect',{client:'dsh',name:'DSH', projectId, folder:work, canRead:true, canPropose:true})
+  const config = await owner('connect',{client:'dsh',name:'DSH', automatic:true, folder:work, canRead:true, canPropose:true})
   assert.equal(config.root,root)
   await owner('installClient',{id:config.id,root,confirm:true})
   assert.equal((await owner('state')).links[0].installed,true)
@@ -85,7 +84,7 @@ try {
   assert.equal((await owner('tick',{allowAlert:true})).alert?.id,item.id)
   console.log('PASS real headless user message, turn stop, review alert and pending access denied')
   const edited = '短片转场保留现场声，人物对白除外。'
-  const approved=await owner('decide',{id:item.id,revision:item.revision,action:'approve',scope:'project',changes:{body:edited}})
+  const approved=await owner('decide',{id:item.id,revision:item.revision,action:'approve',scope:'agents',changes:{body:edited}})
   const after = run([...base,'请查询短片的声音偏好。'])
   assert.ok(after.includes(edited) && !after.includes(original))
   assert.equal((await owner('list',{status:'pending'})).count,0)

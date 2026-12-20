@@ -133,9 +133,11 @@ namespace Coclon {
             bool draft=fresh && row==null, stale=row.Yes("stale");
             var files=row.Rows("files");
             bool targeted=row.S("targetId")!="";
+            bool routing=pending && row.Yes("autoProject") && !targeted;
+            bool concise=routing && row.Yes("titleDerived") && row.S("title").Trim()==row.S("body").Trim();
             var target=row.M("before");
             string title=pending?(targeted?"确认修改":"确认建议"):archived?"已归档":fresh?(draft?"记一笔":"导入资料"):"编辑记录";
-            double compactHeight=targeted?634:draft?518:files.Length>0?559:516;
+            double compactHeight=(targeted?634:draft?518:files.Length>0?559:516)+(routing?52:0)-(concise?42:0);
             var sheet=new Sheet(this,title,596,compactHeight);
             sheet.MinWidth=Math.Min(518,sheet.Width);
             var heading=Heading(title,25);
@@ -160,7 +162,7 @@ namespace Coclon {
             },"BookOpen"));
             if(fresh)sheet.Add(Apart(heading,tools));
             else {
-                var meta=One((pending?"来自 ":"")+row.S("source")+(state.A("personalTypes").Contains(row.S("subtype"))?"":"  ·  "+ProjectName(row.S("projectId")))+(targeted?"  ·  修订":archived?"  ·  已归档":""),13.5,"fade");
+                var meta=One((pending?"来自 ":"")+row.S("source")+(routing || state.A("personalTypes").Contains(row.S("subtype"))?"":"  ·  "+ProjectName(row.S("projectId")))+(targeted?"  ·  修订":archived?"  ·  已归档":""),13.5,"fade");
                 meta.ToolTip=row.Time("updatedAt");
                 if(row.Yes("modelAssisted"))meta.Text+="  ·  模型辅助分类";
                 sheet.Add(Apart(Apart(meta,new Border{Width=6}),tools));
@@ -180,10 +182,24 @@ namespace Coclon {
             var name=Input(row.S("title"),"标题，可留空自动生成",300);
             name.ToolTipOpening+=delegate{name.ToolTip=name.Text;};
             name.ToolTip=name.Text;
-            var folder=Select(Projects(),fresh?(project==""||project==IdentityFilter?DefaultProject:project):row.S("projectId"));
+            var places=Projects().ToList();
+            string choice=fresh?(project==""||project==IdentityFilter?DefaultProject:project):row.S("projectId");
+            if(routing && row.S("suggestedProject")!="") {
+                places.Insert(0,new Choice("@new","新建 · "+row.S("suggestedProject")));
+                choice="@new";
+            }
+            var folder=Select(places,choice);
             var context=Input(row.Join("scenes"),"输入或选择场景",860);
             var sceneBox=SceneField(context,"适用场景");
-            var access=Select(new[]{new Choice("private","仅自己"),new Choice("project","仅本项目"),new Choice("scene","指定场景")},target!=null?target.S("scope"):row.S("scope"));
+            string initialScope=target!=null?target.S("scope"):row.S("scope");
+            var readLinks=state.Rows("links").Where(l=>l.Yes("canRead")).ToArray();
+            bool autoReaders=readLinks.Any(l=>l.Yes("automatic")) || initialScope=="agents";
+            var scopes=new List<string>{"private"};
+            if(autoReaders && routing)scopes.Add("agents");
+            if(!autoReaders || initialScope=="project" || readLinks.Any(l=>!l.Yes("automatic")))scopes.Add("project");
+            scopes.Add("scene");
+            if(autoReaders && !routing)scopes.Add("agents");
+            var access=Select(scopes.Select(s=>new Choice(s,Scope(s))),initialScope);
             var hint=Hint("");
             var group=Input(row.S("group"),"例如，参考文献、作品集",200);
             var when=Input(row.S("when"),"适合哪些任务",16000,true);when.Height=72;
@@ -194,6 +210,11 @@ namespace Coclon {
             Id(context,"edit-scenes","适用场景"); Id(access,"edit-access","可见范围");
             Id(body,"edit-body","正文");Id(name,"edit-name","标题");Id(folder,"edit-project","所属项目");
             if(draft)sheet.Add(Space(body,16));
+            else if(concise) {
+                body.Height=122;body.BorderThickness=new Thickness(0);
+                body.Padding=new Thickness(2,6,2,6);
+                sheet.Add(Space(Heading("要记住这条建议吗？",23),15),Space(body,5));
+            }
             else {
                 name.FontSize=23;name.FontFamily=Font("book");name.FontWeight=FontWeights.Bold;
                 name.BorderThickness=body.BorderThickness=new Thickness(0);
@@ -205,16 +226,27 @@ namespace Coclon {
             var summary=One("",14,"pine");summary.MaxWidth=250;
             var adjust=Tiny("",null);adjust.Content=Row(Space(IconOf("Bookmark",16,"pine"),0,7),summary,Space(IconOf("Pencil",14),0,0,0,9));
             Id(adjust,"edit-details","调整类别和场景");
-            access.Width=131;access.Background=B("leaf");access.Foreground=B("pine");
+            access.Width=autoReaders?148:131;access.Background=B("leaf");access.Foreground=B("pine");
             var lockIcon=IconOf("LockKeyhole",15,"pine");
             var scopeBox=Row(Space(lockIcon,0,6),access);
-            sheet.Add(Space(Apart(AtLeft(adjust),scopeBox),15),Space(hint,6));
-            if(!fresh)folder.IsEnabled=false;
-            var container=Field("所属项目",folder);
+            FrameworkElement routeControl=null;
+            if(routing) {
+                folder.Width=213;folder.Foreground=B("pine");
+                string reason=row.S("projectReason");
+                var summaryText=reason=="folder"?"按目录匹配":reason=="text"?"按正文匹配":reason=="model"?"模型建议":
+                    reason=="scene"?"按场景匹配":reason=="suggestion"?"确认后新建":"待归类，可调整";
+                var reasonText=Hint(summaryText);
+                folder.SelectionChanged+=delegate{reasonText.Text=KeyOf(folder)=="@new"?"确认后新建":"已选择项目";};
+                routeControl=Space(AtLeft(Row(Space(IconOf("Folder",16,"pine"),0,9),folder,Space(reasonText,0,0,0,10))),10);
+                sheet.Add(routeControl);
+            }
+            sheet.Add(Space(Apart(AtLeft(adjust),scopeBox),routing?7:15),Space(hint,6));
+            if(!fresh && !routing)folder.IsEnabled=false;
+            var container=routing?new Border():Field("所属项目",folder);
             var conditions=Pair(Field("适用条件",when),Field("例外关键词",except),1.15,1);
             var typeField=Field("类别",typeBox);
             var groupField=Field("分组",group);
-            var advance=Col(Line(9,0),draft?Field("标题",name):null,Pair(typeField,sceneBox,1.15,1),
+            var advance=Col(Line(9,0),draft||concise?Field("标题",name):null,Pair(typeField,sceneBox,1.15,1),
                 Pair(container,groupField,1.15,1),conditions);
             if(!pending)advance.Children.Add(Field("私人备注",evidence));
             advance.Visibility=Visibility.Collapsed;
@@ -253,17 +285,19 @@ namespace Coclon {
                 else if(scope()=="private")hint.Text="仅保存在本机，已连接的 Agent 也无法读取这条记录。";
                 else {
                     var currentScenes=Tags(context.Text);
-                    var matches=state.Rows("links").Where(l=>l.Yes("canRead") && (scope()=="project"?l.S("projectId")==KeyOf(folder):
-                        l.A("scenes").Any(s=>currentScenes.Contains((string)s,StringComparer.OrdinalIgnoreCase)))).Select(l=>l.S("name")).ToArray();
+                    var prior=target??row;
+                    var matches=readLinks.Where(l=>scope()=="agents"?l.Yes("automatic") && (prior.S("scope")!="agents" || prior.A("readers").Contains(l.S("id"))):
+                        scope()=="project"?l.S("projectId")==KeyOf(folder):l.A("scenes").Any(s=>currentScenes.Contains((string)s,StringComparer.OrdinalIgnoreCase))).Select(l=>l.S("name")).ToArray();
                     string names=matches.Length>0?"可读  "+String.Join("、",matches.Distinct().Take(3).Select(s=>Flat(s,14)))+(matches.Length>matches.Distinct().Take(3).Count()?" 等 "+matches.Length+" 个连接":""):"目前没有可读连接。";
-                    hint.Text=(scope()=="project"?"本项目":"跨项目场景")+names;
-                    hint.ToolTip=scope()=="project"?"授权读取该项目的 Agent 可使用。":"获准使用其中任一场景的 Agent 均可跨项目使用。";
+                    hint.Text=(scope()=="agents"?"":scope()=="project"?"本项目":"跨项目场景")+names;
+                    hint.ToolTip=scope()=="agents"?"仅共享给本次列出的连接。新接入的 Agent 不会继承权限。\n"+String.Join("、",matches):
+                        scope()=="project"?"授权读取该项目的 Agent 可使用。":"获准使用其中任一场景的 Agent 均可跨项目使用。";
                 }
             };
             Action refreshType=()=>{
                 bool locked=personal();
                 if(locked || (subtype()=="decision" && scope()=="scene"))access.SelectedIndex=0;
-                var cross=access.ItemContainerGenerator.ContainerFromIndex(2) as ComboBoxItem;
+                var cross=access.ItemContainerGenerator.ContainerFromIndex(scopes.IndexOf("scene")) as ComboBoxItem;
                 if(cross!=null)cross.IsEnabled=subtype()!="decision";
                 access.IsEnabled=!locked&&!archived&&!stale;
                 sceneBox.IsEnabled=!locked&&!archived&&!stale;
@@ -273,11 +307,12 @@ namespace Coclon {
                 Grid.SetColumnSpan(typeField,locked?3:1);
                 Grid.SetColumn(groupField,locked?0:2);
                 Grid.SetColumnSpan(groupField,locked?3:1);
-                folder.IsEnabled=!locked && fresh;
+                if(routeControl!=null)routeControl.Visibility=locked?Visibility.Collapsed:Visibility.Visible;
+                folder.IsEnabled=!locked && (fresh || routing);
                 explain();
             };
             access.DropDownOpened+=delegate{
-                var opt=access.ItemContainerGenerator.ContainerFromIndex(2) as ComboBoxItem;
+                var opt=access.ItemContainerGenerator.ContainerFromIndex(scopes.IndexOf("scene")) as ComboBoxItem;
                 if(opt!=null) opt.IsEnabled=subtype()!="decision";
             };
             refreshType();
@@ -388,7 +423,8 @@ namespace Coclon {
                         {"except",except.Text==originalExcept?row.S("except"):except.Text},{"files",files}
                     };
                     if(pending) {
-                        saved=await db.Call("decide",new{id=row.S("id"),revision=row.N("revision"),action="approve",scope=scope(),changes=edits});
+                        saved=await db.Call("decide",new{id=row.S("id"),revision=row.N("revision"),action="approve",scope=scope(),changes=edits,
+                            projectId=routing&&!personal()?KeyOf(folder):""});
                     } else {
                         edits["evidence"]=evidence.Text==originalEvidence?row.S("evidence"):evidence.Text;
                         edits["projectId"]=KeyOf(folder); edits["scope"]=scope();

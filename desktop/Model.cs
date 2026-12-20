@@ -85,12 +85,13 @@ namespace Coclon {
            "profile 个人资料，character 性格自述，values 价值观，experience 经历，insight 感悟，以上五种 scenes 为空。"+
            "taste 审美，preference 偏好，decision 单次项目决定，note 笔记，reference 参考资料，fact 事实，method 可复用方法。"+
            "场景优先选视频创作、学术研究、产品设计、写作、软件开发、工作沟通、日常生活。不要推断性格，不生成正文、其他字段或解释。";
-        public async Task<Map> Recognize(string text,CancellationToken token=default(CancellationToken)) {
+        public async Task<Map> Recognize(string text,CancellationToken token=default(CancellationToken),bool autoProject=false) {
             if(String.IsNullOrWhiteSpace(text)||text.Length>16000)throw new InvalidOperationException("请提供不超过 16000 字的正文。");
             var codec=Codec();
             bool responses=Endpoint.AbsolutePath.EndsWith("/responses",StringComparison.OrdinalIgnoreCase);
-            var payload=responses ? (object)new{model=Model,instructions=Instructions,input=text,store=false}
-                : (object)new{model=Model,messages=new[]{new{role="system",content=Instructions},new{role="user",content=text}},stream=false};
+            string instructions=Instructions+(autoProject?" 另返回 project 字符串。提取正文中明确提到的项目或课题名称。无法确定或涉及个人资料时填空字符串，不要编造名称或输出路径。":"");
+            var payload=responses ? (object)new{model=Model,instructions=instructions,input=text,store=false}
+                : (object)new{model=Model,messages=new[]{new{role="system",content=instructions},new{role="user",content=text}},stream=false};
             string json=codec.Serialize(payload);
             Map response;
             using(var handler=new HttpClientHandler{AllowAutoRedirect=false,UseCookies=false,UseDefaultCredentials=false,UseProxy=false})
@@ -124,7 +125,9 @@ namespace Coclon {
             var info=Parse(codec,output);
             if(info.S("title").Contains("\n") || !(info.Value("scenes") is object[]) || !(info.Value("subtype") is string) || !(info.Value("title") is string))
                 throw new InvalidOperationException("模型没有返回有效的分类。");
-            return new Map{{"title",info.S("title")},{"subtype",info.S("subtype")},{"scenes",info.A("scenes")}};
+            var result=new Map{{"title",info.S("title")},{"subtype",info.S("subtype")},{"scenes",info.A("scenes")}};
+            if(autoProject && info.Value("project") is string)result["project"]=info.S("project").Trim();
+            return result;
         }
         static Map Parse(JavaScriptSerializer codec,string data) {
             Map map=null;
@@ -154,7 +157,7 @@ namespace Coclon {
             try {
                 job=await db.Call("modelJob",new{since=service.Since});
                 if(job.S("id")!="" && model==service && !exiting && !cancel.IsCancellationRequested) {
-                    var result=await service.Recognize(job.S("body"),cancel.Token);
+                    var result=await service.Recognize(job.S("body"),cancel.Token,job.Yes("autoProject"));
                     if(model==service && !exiting && !cancel.IsCancellationRequested) {
                         var ok=await db.Call("modelApply",new{id=job.S("id"),revision=job.N("revision"),result});
                         modelError="";

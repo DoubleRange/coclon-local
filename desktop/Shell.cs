@@ -188,10 +188,12 @@ namespace Coclon {
             double before=keepScroll?scroll.VerticalOffset:0;
             var latest=await db.Call("state");
             if(id!=epoch || exiting)return;
+            var clients=page=="links"?await db.Call("detectClients"):null;
+            if(id!=epoch || exiting)return;
             state=latest;Sidebar();UpdateTray();
             header.Children.Clear();view.Children.Clear();search=null;
             if(page=="settings") DisplaySettings();
-            else if(page=="links") DisplayLinks();
+            else if(page=="links") DisplayLinks(clients.Rows("clients"));
             else {BuildListHeader();await LoadRows(false);}
             if(id==epoch)scroll.ScrollToVerticalOffset(before);
         }
@@ -301,9 +303,9 @@ namespace Coclon {
             var writers=state.Rows("links").Where(x=>x.Yes("canPropose")).ToArray();
             bool linked=writers.Length>0;
             bool connected=writers.Any(x=>x.N("lastSeen")>0 || x.N("lastHook")>0);
-            bool needsHooks=writers.Any(x=>x.Yes("installed") && x.S("folder")!="" && x.N("lastHook")==0);
+            bool needsHooks=writers.Any(x=>x.S("client")=="codex" && x.Yes("installed") && x.S("folder")!="" && x.N("lastHook")==0);
             var actions=Row();
-            if(!linked)actions.Children.Add(Go("连接 Agent",NewLink,"main","Plug"));
+            if(!linked)actions.Children.Add(Go("连接 Agent",()=>ShowPage("links"),"main","Plug"));
             else if(!connected)actions.Children.Add(Go("查看连接",()=>ShowPage("links"),"main","Plug"));
             actions.Children.Add(Space(Btn("预览提醒",PreviewAlert,connected?"main":"outline","Bell"),0,0,0,connected?0:10));
             var lead=connected?"建议已处理完":linked?"等待 Agent 接入":"还没有待确认的建议";

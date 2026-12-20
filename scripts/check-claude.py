@@ -125,9 +125,9 @@ class Messages(BaseHTTPRequestHandler):
         self.reply(200, wire.encode(), "text/event-stream")
 
 
-def dsh_reader(owner, project, library, work, env):
+def dsh_reader(owner, library, work, env):
     runtime, cli = [Path(arg).resolve(strict=True) for arg in sys.argv[2:]]
-    link = owner("connect", client="dsh", name="DSH read only", projectId=project, canRead=True, canPropose=False)
+    link = owner("connect", client="dsh", name="DSH read only", automatic=True, canRead=True, canPropose=False)
     root = library / "test-dsh"
     assert Path(link["root"]) == root and not link["discovery"]
     owner("installClient", id=link["id"], root=str(root), confirm=True)
@@ -178,8 +178,7 @@ def run(home, server):
     settings.write_text('{"language":"English"}', encoding="utf-8")
     profile.write_text('{"theme":"dark"}', encoding="utf-8")
     with desktop(env, library) as owner:
-        project = owner("state")["projects"][0]["id"]
-        link = owner("connect", client="claude", name="Claude Code", projectId=project, folder=str(work),
+        link = owner("connect", client="claude", name="Claude Code", automatic=True, folder=str(work),
                      canPropose=True, canRead=True)
         assert Path(link["root"]).resolve() == config.resolve()
         setup = dict(id=link["id"], root=link["root"], confirm=True)
@@ -224,9 +223,9 @@ def run(home, server):
         print("PASS four tools, excluded directory, UserPromptSubmit, Stop, hidden reminder and pending isolation")
 
         if len(sys.argv) == 4:
-            reader_id, verify_read = dsh_reader(owner, project, library, work, env)
+            reader_id, verify_read = dsh_reader(owner, library, work, env)
             verify_read(False)
-        approved = owner("decide", id=row["id"], revision=row["revision"], action="approve", scope="project",
+        approved = owner("decide", id=row["id"], revision=row["revision"], action="approve", scope="agents",
                          changes={"body": EDITED})
         items = turn(work, "查找短片剪辑要求。")
         assert len(items) == 1 and items[0]["title"] == items[0]["body"] == EDITED
