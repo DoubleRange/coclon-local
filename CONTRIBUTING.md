@@ -9,12 +9,12 @@
 ```powershell
 git clone https://github.com/DoubleRange/coclon-local.git
 Set-Location coclon-local
-node --disable-warning=ExperimentalWarning --test
+node --disable-warning=ExperimentalWarning --test 'test/*.test.mjs'
 ./scripts/build.ps1
 & ./release/可可龙.exe --trial
 ```
 
-`--trial` 使用独立临时目录，写入 Codex 的操作只会生成临时配置。退出时清理本次数据。日常使用请直接打开 EXE。二进制含编译器和归档时间等元数据，不保证两次构建得到相同哈希。
+`--trial` 使用独立临时目录，接入五个客户端的操作只会生成临时配置。退出时清理本次数据。日常使用请直接打开 EXE。二进制含编译器和归档时间等元数据，不保证两次构建得到相同哈希。
 
 ## 验证与打包
 
@@ -44,6 +44,8 @@ python -m pip install "mcp==1.8.1"
 | `test/`、`scripts/` | 逻辑、协议、桌面和成品测试 |
 
 `bin/mcp.mjs` 与 `lib/local-client.mjs` 用于早期存储协议的兼容性测试，不随桌面版分发。连接正式资料库时请使用界面生成的服务配置。
+
+四个新增客户端各有一份独立实测脚本，需要分别准备对应 CLI。发布前另跑[真实客户端验证与交接](docs/client-tests.md)。
 
 ## 报告问题与贡献
 

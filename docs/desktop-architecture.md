@@ -6,7 +6,7 @@ Windows 桌面版采用一个本地资料库和三种访问方式。本人界面
 
 例如，在授权的剪辑目录中说「以后剪辑短片时，我偏好自然的现场声。」
 
-1. 客户端触发 UserPromptSubmit，把事件交给本地适配器。适配器核对事件令牌、会话和解析后的目录。只处理本人这一轮的新输入，不跟随事件中的历史对话路径，不读取屏幕、磁盘文件或助手回复。
+1. 客户端把输入交给本地适配器。Codex 和 Claude Code 使用 UserPromptSubmit，Cursor 使用 beforeSubmitPrompt，Hermes 和 DeepSeek Harness 通过各自的插件转交文本。适配器核对事件令牌、会话和解析后的目录。只处理客户端标为当前用户输入的文本，不跟随历史对话路径，不读取屏幕、工作文件或助手回复。
 2. 本机筛除明确拒绝记录、疑似凭据、转述、一次性要求、问题和不确定表达。自动规则面向简短中文，超过 1,400 个 UTF-16 代码单元的输入跳过。分离明确的后续请求后，得到「生命叙事 / 审美」与「视频创作」。
 3. 首次建议连同核对依据写入本地待确认区。此时已经有一份本机候选，尚无 Agent 读取权。相同来源的相同提交按内容指纹去重，不通过另一连接暴露重复状态。忽略会保留可找回的归档。永久删除后相同内容将来可再被提议。
 4. 收到同会话 Stop 后约 1.2 秒到期，桌面每 1.7 秒检查一次。没等到 Stop 时，候选提交约 45 秒后可以提醒。普通 MCP 提议约 2.5 秒后到期。到期多条合并，每次提醒后至少冷却一分钟。锁屏、全屏、免打扰或已有对话框可推迟出现。主窗口正停在待确认时优先在窗口内提示。
@@ -42,7 +42,9 @@ Windows 桌面版采用一个本地资料库和三种访问方式。本人界面
 |[Editor.cs](../desktop/Editor.cs)、[Import.cs](../desktop/Import.cs)|核对、分类、可见范围、版本和文件选择。DOCX 只读正文 XML，禁止外部实体和对象执行。Markdown 和 TXT 使用 UTF-8，主文及所选附件合计各限 2 MiB。|
 |[desktop.mjs](../bin/desktop.mjs)、[library.mjs](../lib/library.mjs)、[store.mjs](../lib/store.mjs)|本人进程通过重定向的本地管道调用服务，不启动 HTTP 审核端口。SQLite WAL、外键、绑定变量、历史与事务。|
 |[adapter.mjs](../bin/adapter.mjs)、[mcp.mjs](../lib/mcp.mjs)|一个进程绑定一个连接。MCP 支持按能力提供 recall、propose、list_skills、read_skill 四项工具。事件令牌另发，不能读取资料。|
-|[client-setup.mjs](../lib/client-setup.mjs)、[Links.cs](../desktop/Links.cs)|用户确认后才将独立服务段和选定事件合并进 Codex 个人配置，保留其他设置。配置有冲突就提示手动处理。撤销时可移除原样的受管段。手动配置须由用户本人在客户端完成。|
+|[Links.cs](../desktop/Links.cs)、[clients.mjs](../lib/clients.mjs)|核对客户端、目录与授权，确认后合并个人配置。取消时撤销。收据记录客户端、位置、摘要等撤销所需信息，不保存整份配置。旧收据按照 Codex 处理。|
+|[Codex](../lib/client-setup.mjs)、[Claude Code 和 Cursor](../lib/json-setup.mjs)、[Hermes](../lib/hermes.mjs)、[DeepSeek Harness](../lib/dsh.mjs)|分别处理 TOML、JSON、带注释的 JSON 和 YAML。替换前再次核对原文，拒绝不安全的合并。移除时核对受管部分，遇到冲突保留原文件并撤权。|
+|[Hermes 插件](../integrations/hermes/__init__.py)、[DeepSeek Harness 插件](../integrations/dsh/observer.mjs)|通过客户端的插件接口接收本轮文本，核对会话目录后通过标准输入转交。插件和输入事件都不具备审核权。客户端版本与授权差异见[接入指南](agents.md)。|
 |[classify.mjs](../lib/classify.mjs)、[recognition.mjs](../lib/recognition.mjs)、[Model.cs](../desktop/Model.cs)|规则先行，模型仅作为有条件的分类器。正文和授权始终由本人控制。|
 |[backup.mjs](../lib/backup.mjs)|一致性快照、压缩、独立口令、scrypt 和 AES-256-GCM。写入后核对，恢复前验证口令、内容和预览文件摘要。|
 

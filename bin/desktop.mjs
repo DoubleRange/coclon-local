@@ -5,27 +5,27 @@ import { isAbsolute } from 'node:path'
 import { createLibrary } from '../lib/library.mjs'
 import { configuration } from '../lib/connection-config.mjs'
 import { compare } from '../ui/compare.mjs'
-import { codexHome, installCodex, detachCodex } from '../lib/client-setup.mjs'
+import { details,installClient,detachClient } from '../lib/clients.mjs'
 
 const home = process.argv[2]
 if (!home || !isAbsolute(home)) process.exit(2)
 const lib = createLibrary(home)
-const root=codexHome(home)
 let pending
 function dispatch(op,args) {
   if (op==='compare') return compare(args.before,args.after)
   if (op==='cancelSetup') {pending=undefined;return {}}
-  if (op==='installCodex') {
-    if(!pending || !args.confirm || args.id!==pending.id || args.root!==root || !lib.owner('state').links.some(l=>l.id===args.id)) throw new Error()
-    const receipt=installCodex(root,pending)
+  if (op==='installCodex'||op==='installClient') {
+    if(!pending || args.confirm!==true || args.id!==pending.id || args.root!==pending.root ||
+      (op==='installCodex'&&pending.client!=='codex') || !lib.owner('state').links.some(l=>l.id===args.id))throw new Error()
+    const receipt=installClient(home,pending)
     pending=undefined
     try {lib.owner('rememberSetup',receipt)}
-    catch(err) {detachCodex(root,receipt);throw err}
+    catch(err) {detachClient(home,receipt);throw err}
     return {ok:true}
   }
-  if(op==='detachCodex' && args.confirm===true){
+  if((op==='detachCodex'||op==='detachClient') && args.confirm===true){
     const receipt=lib.owner('setup',{id:args.id})
-    if(receipt && receipt.id===args.id)detachCodex(root,receipt)
+    if(receipt && receipt.id===args.id)detachClient(home,receipt)
     return {ok:true}
   }
   if(['rememberSetup','setup'].includes(op))throw new Error()
@@ -41,7 +41,14 @@ try {
       const {op,args} = JSON.parse(line)
       let value = dispatch(op,args||{})
       if (op==='connect') {
-        try { value=configuration(home,value);value.root=root;pending=value }
+        pending=undefined
+        try {
+          const client=args.client??'codex'
+          if(client==='other'&&value.folder)throw new Error()
+          const conf={...configuration(home,value,client),...details(home,client,value)}
+          pending={...conf,hookToken:value.hookToken}
+          value=conf
+        }
         catch (err) { lib.owner('revoke',{id:value.id}); throw err }
       }
       reply = {ok:true,value}

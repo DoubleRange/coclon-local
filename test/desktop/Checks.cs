@@ -148,6 +148,9 @@ namespace Coclon {
                     var code=Checks.Find<TextBox>(config,"connection-text");
                     Checks.Assert(!code.IsVisible && code.Text=="","manual connection text hidden by default");
                     await Checks.Shot(config,"31-manual");
+                    Checks.Press(Checks.Named(config,"手动配置"));
+                    await Dispatcher.Yield(DispatcherPriority.ApplicationIdle);
+                    Checks.Assert(!code.IsVisible && code.Text=="","opening manual options does not reveal credentials");
                     Checks.Press(Checks.Named(config,"查看配置"));
                     Checks.Assert(code.IsVisible && code.Text.Contains("mcpServers"),"manual configuration shown only after request");
                     Checks.Press(Checks.Named(config,"查看配置"));
@@ -159,6 +162,10 @@ namespace Coclon {
             });
             await NewLink();
             Checks.Assert(state.Rows("links").Length==2,"cancelled configuration revoked");
+            await ConnectedClient("claude","Claude Code",".claude.json","settings.json");
+            await ConnectedClient("cursor","Cursor","mcp.json","hooks.json");
+            await ConnectedClient("hermes","Hermes Agent","config.yaml","plugins/coclon_{0}/__init__.py","plugins/coclon_{0}/connection.json","plugins/coclon_{0}/plugin.yaml");
+            await ConnectedClient("dsh","DeepSeek Harness","cordis.patch.yml","coclon-{0}.json");
             var transfer=new DataObject();
             transfer.SetText("only a synthetic value");
             ExcludeFromHistory(transfer);

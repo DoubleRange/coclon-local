@@ -80,17 +80,17 @@ namespace Coclon {
             var id=link.S("id");
             dialog.Add(Heading(link.S("name")),Space(Hint(ProjectName(link.S("projectId"))+"  ·  "+Rights(link)),3),
                 Line(17,12),Txt("最近接入",14,"ink",true),Space(Hint(link.N("lastSeen")>0?link.Time("lastSeen"):"尚未接入。请重启客户端并核对连接是否启用。"),4));
-            if(link.S("folder")!="")dialog.Add(Space(Txt("自动发现",14,"ink",true),13),Hint(Bundle.Isolated && link.S("folder")==Bundle.Home?"临时工作目录":link.S("folder")),
-                Hint(link.N("lastHook")>0?"最近输入事件  "+link.Time("lastHook"):link.Yes("installed")?"尚未收到输入。请在 Codex 的 /hooks 中审核权限，并核对工作目录。":"尚未收到输入。请核对事件权限和工作目录。"));
-            if(link.Yes("canRead"))dialog.Add(Space(Txt("跨项目场景",14,"ink",true),13),
-                Hint(link.Join("scenes")==""?"未授权":link.Join("scenes")));
-            var detach=new CheckBox{Content="同时移除由可可龙写入的 Codex 配置",IsChecked=true,Visibility=link.Yes("installed")?Visibility.Visible:Visibility.Collapsed};
-            dialog.Add(Space(detach,12),Space(Hint("已交给对方的内容无法远程收回。要改变范围，请撤销并重新连接。"),7));
+            if(link.S("folder")!="")dialog.Add(Space(Txt("自动发现",14,"ink",true),13),
+                Space(Hint(link.N("lastHook")>0?"最近输入  "+link.Time("lastHook"):SetupHint(link.S("client"),true)),4),
+                Space(Txt("工作目录",14,"ink",true),13),Space(Hint(Bundle.Isolated?"临时工作目录":link.S("folder")),4));
+            if(link.Yes("canRead") && link.Join("scenes")!="")dialog.Add(Space(Txt("跨项目场景",14,"ink",true),13),Hint(link.Join("scenes")));
+            var detach=new CheckBox{Content="同时移除可可龙添加的配置",IsChecked=true,Visibility=link.Yes("installed")?Visibility.Visible:Visibility.Collapsed};
+            dialog.Add(Space(detach,20),Space(Hint("撤销可阻止后续访问。已发送的内容无法收回。"),7));
             string note="已撤销连接";
             var revoke=dialog.ActionButton("撤销连接",async()=>{
                 if(!Confirm(dialog,"撤销后，这个连接将立即无法继续读取和提交。已保存的资料不受影响。","撤销连接"))return;
                 if(link.Yes("installed") && detach.IsChecked==true) {
-                    try {await db.Call("detachCodex",new{id,confirm=true});}
+                    try {await db.Call("detachClient",new{id,confirm=true});}
                     catch {note="授权已撤销，但配置文件有变化，请手动移除 coclon_"+id.Substring(0,8)+"。";}
                 }
                 await db.Call("revoke",new{id});
@@ -100,16 +100,30 @@ namespace Coclon {
             dialog.Cancel("完成");dialog.ShowDialog();
             if(dialog.Committed){await Reload(true);Say(note);}
         }
+        static string SetupHint(string client,bool discover) {
+            if(client=="dsh")return "连接适用于所有配置档。重启 DeepSeek Harness 后生效。";
+            if(!discover)return "重启客户端后，按提示启用连接。";
+            switch(client) {
+                case "codex":return "重启 Codex，在 /hooks 中审核输入与结束事件。";
+                case "claude":return "重启 Claude Code，按提示确认连接和事件权限。";
+                case "cursor":return "重启 Cursor 并允许连接。仅在单个工作区目录中自动发现。";
+                case "hermes":return "将启用本机插件。重启 Hermes 后，在命令行中使用。";
+                default:return "请检查客户端授权和工作目录。";
+            }
+        }
         async Task NewLink() {
             var win=new Sheet(this,"连接 Agent",553,522);
-            var client=Select(new[]{new Choice("codex","Codex"),new Choice("claude","Claude Code"),new Choice("other","其他 MCP 客户端")});
+            var client=Select(new[]{new Choice("codex","Codex"),new Choice("claude","Claude Code"),
+                new Choice("cursor","Cursor"),new Choice("hermes","Hermes Agent"),
+                new Choice("dsh","DeepSeek Harness"),new Choice("other","其他 MCP 客户端")});
             var selected=Select(Projects(),DefaultProject);
             var name=Input("","留空使用客户端名称",80);
-            var canRead=new CheckBox{Content="读取本项目已获准的内容",IsChecked=true};
+            var canRead=new CheckBox{Content="读取本项目已批准的内容",IsChecked=true};
             var canPropose=new CheckBox{Content="提交待确认建议",IsChecked=true};
             var hook=new CheckBox{Content="自动发现值得保留的内容"};
             var note=Hint("仅处理指定文件夹下的新输入，不读取聊天历史。");
             var folder=Input("","选择在 Agent 中工作的文件夹",1024);
+            folder.TextChanged+=delegate{win.Error.Visibility=Visibility.Collapsed;};
             var choose=Btn("选择",()=>{
                 using(var f=new Forms.FolderBrowserDialog{Description="选择允许处理新输入的工作目录",ShowNewFolderButton=false}){
                     if(f.ShowDialog()==Forms.DialogResult.OK) folder.Text=f.SelectedPath;
@@ -126,7 +140,8 @@ namespace Coclon {
                 hook.IsEnabled=enabled;
                 if(!enabled)hook.IsChecked=false;
                 field.Visibility=hook.IsChecked==true?Visibility.Visible:Visibility.Collapsed;
-                note.Text=KeyOf(client)=="other"?"这个客户端仅使用 MCP 工具。":"仅处理指定文件夹下的新输入，不读取聊天历史。";
+                note.Text=KeyOf(client)=="other"?"这个客户端仅使用 MCP 工具。":
+                  KeyOf(client)=="cursor"?"选择工作区根目录。多目录窗口不自动发现。":"仅识别所选文件夹里的新输入，不读取聊天历史。";
                 sceneField.IsEnabled=canRead.IsChecked==true;
                 if(hook.IsChecked==true)win.Height=Math.Min(SystemParameters.WorkArea.Height-40,590);
             };
@@ -138,14 +153,14 @@ namespace Coclon {
             changed();
             win.Add(Heading("连接 Agent",24),Space(Hint("每个 Agent 独立授权，建议都要经你确认。"),5),
                 Space(Pair(Field("客户端",client),Field("所属项目",selected)),6),
-                Space(canRead,24,0,9),canPropose,Line(14,10),hook,Space(note,0,0,0,26),field,
+                Space(canRead,24,0,9),canPropose,Line(14,10),hook,field,Space(note,5,0,0,26),
                 Fold("更多选项",extras));
             Map config=null;
             win.Cancel();
             var next=win.ActionButton("下一步",async()=>{
                 if(hook.IsChecked==true && String.IsNullOrWhiteSpace(folder.Text)){win.Fail("请先选择允许识别新输入的目录。");return;}
                 config=await db.Call("connect",new{
-                    projectId=KeyOf(selected),name=String.IsNullOrWhiteSpace(name.Text)?client.SelectedItem.ToString():name.Text.Trim(),
+                    client=KeyOf(client),projectId=KeyOf(selected),name=String.IsNullOrWhiteSpace(name.Text)?client.SelectedItem.ToString():name.Text.Trim(),
                     canRead=canRead.IsChecked==true,canPropose=canPropose.IsChecked==true,scenes=Tags(scenes.Text),
                     folder=hook.IsChecked==true?folder.Text.Trim():""
                 });
@@ -169,20 +184,29 @@ namespace Coclon {
             if(accepted)Say("连接已创建。请重启客户端，并在客户端内审核所需权限。");
         }
         bool SetupDialog(Map config,string client,string label,string info){
-            bool codex=client=="codex", auto=codex && config.S("root")!="", withHooks=config.S("hooks")!="";
-            var win=new Sheet(this,"接入 "+label,575,auto?515:438);
+            bool codex=client=="codex", auto=config.S("root")!="", withHooks=config.S("hooks")!="";
+            bool discovery=config.Yes("discovery");
+            var win=new Sheet(this,"接入 "+label,555,auto?(discovery?465:405):438);
             win.Add(Heading(win.Title),Space(Hint(info),5));
             if(auto) {
-                win.Add(Space(Txt(Bundle.Isolated?"临时体验只会写入隔离目录，退出后自动清理。":"确认后在下方目录添加连接，保留已有设置。",14,"ink"),20),
-                    Space(Hint(Bundle.Isolated?"临时资料目录   /   test-client":config.S("root")),3,0,10),
-                    Box(Apart(LabelIcon(One("config.toml"),"FileText"),Txt("添加连接",13,"warm")),"soft",10));
-                if(withHooks)win.Add(Space(Box(Apart(LabelIcon(One("hooks.json"),"FileText"),Txt("启用输入事件",13,"warm")),"soft",10),7));
-                win.Add(Space(Hint(withHooks?"重启 Codex 后，在 /hooks 中审核输入与结束事件。审核前不会自动发现。":"请在完成后重新启动客户端。"),14));
+                win.Add(Space(Txt(discovery?"仅在所选目录自动发现。其他目录也能使用已授权的工具。":"仅接入工具，不自动识别输入。",15,"ink"),23),
+                    Space(Hint(Bundle.Isolated?"临时体验只写入隔离目录，退出后清理。":SetupHint(client,discovery)),6));
+                if(client=="hermes" && !Bundle.Isolated) {
+                    var profile=new DirectoryInfo(config.S("root"));
+                    string name=profile.Parent!=null && profile.Parent.Name=="profiles"?profile.Name:"默认";
+                    win.Add(Space(Hint("Hermes 配置档  ·  "+name),5));
+                }
+                if(discovery)win.Add(Space(Box(LabelIcon(Txt(Bundle.Isolated?"临时工作目录":config.S("folder"),14),"FolderOpen"),"soft",11),16,0,6));
+                var changes=Col(Hint(Bundle.Isolated?"临时配置目录":config.S("root")));
+                foreach(var file in config.A("files"))
+                    changes.Children.Add(Space(LabelIcon(Txt(Convert.ToString(file),13),"FileText"),6));
+                changes.Children.Add(Space(Hint("将合并到个人配置，保留其他连接。"),8));
+                win.Add(Fold("查看配置变更",changes));
             }
             var formats=new List<Choice>();
             if(codex)formats.Add(new Choice("codex","Codex · config.toml"));
-            if(client=="claude")formats.Add(new Choice("json","Claude Code · 连接"));
-            if(withHooks)formats.Add(new Choice("hooks",codex?"Codex · hooks.json":"Claude Code · 输入事件"));
+            if(client=="claude"||client=="cursor")formats.Add(new Choice("json",label+" · 连接"));
+            if(withHooks)formats.Add(new Choice("hooks",label+" · 输入事件"));
             if(client=="other")formats.Add(new Choice("json","通用 JSON"));
             formats.Add(new Choice("entry","单个 MCP 服务"));
             var select=Select(formats);
@@ -199,7 +223,7 @@ namespace Coclon {
             Action update=()=>{
                 copied.Text="";code.Text=code.IsVisible?config.S(KeyOf(select)):"";
                 destination.Text=KeyOf(select)=="codex"?"添加至个人 config.toml 末尾。":
-                  KeyOf(select)=="hooks"?(codex?"合并到个人 hooks.json，启动后审核事件权限。":"合并到个人 .claude/settings.json 的 hooks 配置。"):
+                  KeyOf(select)=="hooks"?(client=="claude"?"合并到个人 .claude/settings.json 的 hooks 配置。":"合并到个人 hooks.json，启动后审核事件权限。"):
                   KeyOf(select)=="entry"?"以 "+config.S("name")+" 为服务名，添加到客户端的 mcpServers。":
                   "在客户端的私有配置中合并 mcpServers，保留其他服务。";
             };
@@ -214,13 +238,13 @@ namespace Coclon {
                 Fold("查看配置",Space(code,6)),Space(copied,6));
             if(auto) {
                 manual.Children.Add(Space(Right(accept),5));
-                win.Add(Fold("手动配置",manual));
+                if(client!="hermes"&&client!="dsh")win.Add(Fold("手动配置",manual));
             } else win.Add(manual);
             win.Cancel("取消并撤销");
             if(!auto)win.Footer.Children.Add(Space(accept,0,0,0,9));
             if(auto) {
-                var apply=win.ActionButton(Bundle.Isolated?"模拟写入":"确认写入",async()=>{
-                    await db.Call("installCodex",new{id=config.S("id"),root=config.S("root"),confirm=true});
+                var apply=win.ActionButton(Bundle.Isolated?"模拟写入":"确认接入",async()=>{
+                    await db.Call("installClient",new{id=config.S("id"),root=config.S("root"),confirm=true});
                     win.Done();
                 });
                 Id(apply,"install-client");

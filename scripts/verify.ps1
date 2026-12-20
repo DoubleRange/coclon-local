@@ -16,7 +16,7 @@ try {
     $receipt=Join-Path $check 'verified.json'
     if(Test-Path -LiteralPath $receipt){Remove-Item -LiteralPath $receipt}
     $priorHash=(Get-FileHash -LiteralPath 'release\可可龙.exe').Hash
-    & node --disable-warning=ExperimentalWarning --test 2>&1 | Out-File (Join-Path $check 'node-tests.txt') -Encoding utf8
+    & node --disable-warning=ExperimentalWarning --test 'test/*.test.mjs' 2>&1 | Out-File (Join-Path $check 'node-tests.txt') -Encoding utf8
     if($LASTEXITCODE -ne 0){throw 'Node suite failed. See .local/check/node-tests.txt.'}
     Get-Content (Join-Path $check 'node-tests.txt') -Tail 8
     & node scripts/measure.mjs

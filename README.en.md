@@ -2,7 +2,7 @@
 
 Keep your preferences, reference material and skills on Windows. An agent can suggest a change. You decide what to save, what to edit and which agents can read the result.
 
-**[Download for Windows x64](https://github.com/DoubleRange/coclon-local/releases/download/v1.0.1/coclon-local-1.0.1-windows-x64.zip)** · [Release and checksum](https://github.com/DoubleRange/coclon-local/releases/tag/v1.0.1) · [简体中文](README.md)
+**[Download for Windows x64](https://github.com/DoubleRange/coclon-local/releases/download/v1.1.0/coclon-local-1.1.0-windows-x64.zip)** · [Release and checksum](https://github.com/DoubleRange/coclon-local/releases/tag/v1.1.0) · [简体中文](README.md)
 
 The desktop interface is in Simplified Chinese. The offline rules focus on short Chinese prompts.
 
@@ -15,17 +15,17 @@ The desktop interface is in Simplified Chinese. The offline rules focus on short
 
 1. Extract the ZIP and launch `可可龙.exe`. The app requires Windows x64 and .NET Framework 4.8 or later. Node.js is bundled. The executable is unsigned.
 2. Select **连接 Agent**. Create a separate connection for each client. For a simple handoff, let one propose changes and the other read from the same project.
-3. For Codex, optionally enable **自动发现值得保留的内容** and pick a working folder. Review the files before approving the change. Restart Codex and review both events in `/hooks`. Close the main window to leave the app in the tray.
+3. Optionally enable **自动发现值得保留的内容** and pick a working folder. Click **下一步** and **确认接入** to merge the configuration. Restart the client and review its permissions. Close the main window to leave the app in the tray.
 4. Ask the first agent to use `coclon_propose`. Open **查看建议**, make any edits, select **仅本项目** for this project and click **确认入库**. The default is **仅自己** (private).
 5. Ask the second agent to query the approved text with `coclon_recall`. Revoking access blocks future reads. It cannot retrieve copies already sent to an agent.
 
 ## Client support
 
-- **Codex** has an opt-in configuration writer for MCP and input events. Tests with an isolated CLI verified server startup and discovery of four tools and two events.
-- **Claude Code** has manual MCP and hook templates. The setup interface was tested without a live Claude session.
-- **Other local stdio MCP clients** can use the generated command, arguments and environment. They need to call a tool to submit a suggestion. See the [client-specific guide](docs/agents.md) for Cursor, Gemini CLI, VS Code Copilot, Hermes Agent and DeepSeek Harness. These clients have not been tested individually.
+- **Codex, Claude Code, Cursor, Hermes Agent and DeepSeek Harness** have built-in setup, optional input events and removal. Review Codex events with `/hooks`. Cursor needs a single workspace root. Hermes uses the selected local profile. The DeepSeek Harness user overlay applies to all profiles.
+- Tests used real Windows CLIs with isolated profiles. The four new clients used synthetic local model responses. Tests covered approval, recall, undo and removal, including a Claude Code to DeepSeek Harness handoff. Codex tests cover tool and event discovery with separate event replay. [Test scope and versions](docs/client-tests.md)
+- **Other local stdio MCP clients** can use the generated command, arguments and environment. They must call a tool to submit a suggestion. See the [client-specific guide](docs/agents.md).
 
-The app does not expose a remote MCP endpoint. Each client must be able to start the local Windows process.
+Each client must be able to start the local Windows process. The folder filter applies to automatic suggestions. Personal MCP tools can be available in other workspaces and use the granted project and scene permissions.
 
 ## Privacy and development
 
@@ -33,6 +33,6 @@ Suggestions are stored locally for your review. Personal profiles and reflection
 
 The SQLite database is not encrypted at rest. Other programs with access to your Windows files may read it. Keep configuration files and connection secrets private. Closing or quitting the app does not revoke a connection.
 
-To build on Windows with PowerShell 7.4+ and Node.js 22.13.0 x64, run `node --test` and then `./scripts/build.ps1`. Launch the resulting EXE with `--trial` for an isolated run.
+To build on Windows with PowerShell 7.4+ and Node.js 22.13.0 x64, run `npm test` and then `./scripts/build.ps1`. Launch the resulting EXE with `--trial` for an isolated run.
 
 [Build and test details](CONTRIBUTING.md) · [Architecture](docs/desktop-architecture.md) · [Third-party notices](docs/open-source.md) · [MIT license](LICENSE)

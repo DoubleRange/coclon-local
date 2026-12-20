@@ -5,6 +5,8 @@ import { createLibrary } from '../lib/library.mjs'
 import { serveAgent } from '../lib/stdio.mjs'
 
 const [mode,home,key] = process.argv.slice(2)
+const connection = process.env.COCLON_CONNECTION_TOKEN || process.env.COCLON_CONNECTION
+let reply='{}'
 async function hook() {
   let length = 0
   const chunks = []
@@ -14,7 +16,17 @@ async function hook() {
     chunks.push(chunk)
   }
   const raw = new TextDecoder('utf-8',{fatal:true}).decode(Buffer.concat(chunks))
-  const event = JSON.parse(raw)
+  let event = JSON.parse(raw)
+  if(event?.hook_event_name==='beforeSubmitPrompt'||event?.hook_event_name==='stop'){
+    const submit=event.hook_event_name==='beforeSubmitPrompt'
+    if(submit)reply='{"continue":true}'
+    // Cursor supplies workspace roots, not a reliable file or terminal cwd.
+    // Never guess which project owns input in a multi-root workspace.
+    if(!Array.isArray(event.workspace_roots)||event.workspace_roots.length!==1)return
+    event={hook_event_name:submit?'UserPromptSubmit':'Stop',
+      cwd:event.workspace_roots[0],session_id:event.conversation_id||event.session_id,
+      prompt:submit?event.prompt:undefined}
+  }
   if (!['UserPromptSubmit','Stop'].includes(event?.hook_event_name)) return
   const lib = createLibrary(home)
   try { lib.capture(key,event) } finally { lib.close() }
@@ -22,9 +34,9 @@ async function hook() {
 try {
   if (!statSync(join(home,'library.sqlite')).isFile()) throw new Error()
   if (mode==='hook') await hook()
-  else if (mode==='mcp' && process.env.COCLON_CONNECTION && !key) {
+  else if (mode==='mcp' && connection && !key) {
     const lib = createLibrary(home)
-    try { await serveAgent(lib.bind(process.env.COCLON_CONNECTION)) }
+    try { await serveAgent(lib.bind(connection)) }
     finally { lib.close() }
   } else throw new Error()
 } catch {
@@ -34,5 +46,5 @@ try {
   }
 } finally {
   // Hook failures must never block the user's actual task or echo input.
-  if (mode==='hook') process.stdout.write('{}\n')
+  if (mode==='hook') process.stdout.write(reply+'\n')
 }

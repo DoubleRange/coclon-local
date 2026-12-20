@@ -36,7 +36,10 @@ try {
     $files = [ordered]@{'node.exe'=$node}
     foreach ($path in @('bin/desktop.mjs','bin/adapter.mjs','lib/library.mjs','lib/classify.mjs','lib/store.mjs',
         'lib/mcp.mjs','lib/stdio.mjs','lib/connection-config.mjs','lib/recognition.mjs','vendor/node/LICENSE','vendor/lucide/LICENSE',
-        'lib/client-setup.mjs','lib/backup.mjs','vendor/smol-toml/index.cjs','vendor/smol-toml/LICENSE',
+        'lib/client-setup.mjs','lib/clients.mjs','lib/json-setup.mjs','lib/dsh.mjs','lib/hermes.mjs',
+        'integrations/hermes/__init__.py','integrations/dsh/observer.mjs',
+        'vendor/yaml/index.cjs','vendor/yaml/LICENSE','vendor/jsonc-parser/index.cjs','vendor/jsonc-parser/LICENSE',
+        'lib/backup.mjs','vendor/smol-toml/index.cjs','vendor/smol-toml/LICENSE',
         'vendor/diff/LICENSE','vendor/diff/index.mjs','ui/compare.mjs')) {
       $files[$path] = Join-Path $project $path
     }

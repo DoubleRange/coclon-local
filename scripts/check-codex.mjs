@@ -68,7 +68,7 @@ try{
       return reply.result
     }finally{replies.delete(id);clearTimeout(timeout)}
   }
-  await ask('initialize',{clientInfo:{name:'coclon_check',title:'COCLON check',version:'1.0.1'},capabilities:{experimentalApi:true}})
+  await ask('initialize',{clientInfo:{name:'coclon_check',title:'COCLON check',version:'1.1.0'},capabilities:{experimentalApi:true}})
   send({method:'initialized',params:{}})
   const status=await ask('mcpServerStatus/list',{serverName:config.name})
   const service=status.data.find(s=>s.name===config.name)

@@ -2,29 +2,30 @@
 
 一个连接只代表一个客户端与一个项目之间的授权。先在「连接与项目」里建好项目，再为两个客户端分别点「连接 Agent」。如果只想试交接，可以只给 A「提交待确认建议」，只给 B「读取本项目已获准的内容」。
 
-**连接信息含有个人密钥。** 只把它合并到本人的私有配置文件，保留其他服务。不要贴到聊天、Issue、共享项目文件或设置同步中。手动配置窗口只显示一次。确认已经保存后点「已手动配置」。取消会撤销刚才的连接。
+## 接入和提醒
 
-## Codex
+1. 选择已安装的客户端和项目。允许提交后可以勾选「自动发现值得保留的内容」，选择工作的文件夹。可可龙只接收授权范围内符合条件的输入，不回扫聊天记录。
+2. 点「下一步」。确认页默认收起文件细节，需要时展开「查看配置变更」。点「确认接入」才会写入个人配置。取消会撤销新连接。为避免同时改写文件，建议先保存工作、关闭客户端。
+3. 重启客户端，核对出现的服务和事件权限。可可龙不替你批准客户端的信任提示。保持可可龙在托盘运行，符合条件的新输入会在本轮结束后提醒你。
+4. 想停用时，在「连接与项目 → 管理」撤销。默认同时移除本连接写入的配置。若文件已经被修改，程序可能保留冲突项并提示手动检查。凭据仍会失效。
 
-1. 选择 Codex。只需要主动检索和提交时，直接下一步。
-2. 需要自动发现时，启用「提交待确认建议」和「自动发现值得保留的内容」，选定工作的文件夹。授权也覆盖其子目录。
-3. 检查将要写入的目录和文件，点「确认写入」。程序在个人 `config.toml` 中添加独立的 MCP 服务段，启用发现时还会合并 `hooks.json`。不支持安全合并时请展开手动配置。
-4. 重新启动 Codex，使用 CLI 的 `/hooks` 检查并决定是否信任 `UserPromptSubmit` 和 `Stop`。可可龙不会代替你作出这个决定。
+**授权目录只限制自动发现。** 个人配置中的 MCP 服务可以在其他工作区启动。读取和主动提议由项目、场景及单独授予的权限控制。想严格隔开不同工作时，按客户端配置档分别授权。配置、插件连接文件和事件命令含凭据，切勿粘贴到对话、Issue、共享仓库或公开截图里。
 
-在临时配置中实测过 Codex CLI 的服务启动、工具列表和事件发现。通过测试命令单独验证了事件内容与桌面提醒。具体对话中是否主动调用工具还取决于模型、客户端版本和权限。
+![Cursor 连接设置，勾选自动发现后才显示工作目录](images/connect-cursor.png)
 
-[Codex MCP 文档](https://developers.openai.com/codex/mcp/) · [事件审核](https://developers.openai.com/codex/hooks/)
+## 每个客户端改了哪些文件
 
-## Claude Code
+以下路径位于当前 Windows 用户的本机环境。可可龙使用**启动时继承的环境变量**。若客户端在另一用户、远程主机、容器或 WSL 中运行，不能直接套用 Windows 的配置和程序路径。
 
-1. 选择 Claude Code。需要自动发现时也要勾选并指定工作文件夹。
-2. 选「Claude Code · 连接」，把生成的服务合并到个人 `~/.claude.json` 的 `mcpServers` 中。顶层配置会在不同工作目录可用。若想只对一个工作目录启用，按客户端说明使用 local 范围的单个 MCP 服务配置。
-3. 如已选择自动发现，再切换到「Claude Code · 输入事件」，将两个事件合并到个人 `~/.claude/settings.json` 的 `hooks`，保留现有同名事件的处理器。
-4. 确认配置并重启。通过 `/mcp` 核对服务，在客户端里检查事件授权。只加 MCP 也能使用下方的主动交接。
+| 客户端 | 个人配置 | 开启自动发现后 |
+| --- | --- | --- |
+| [Codex](https://developers.openai.com/codex/mcp/) | `CODEX_HOME` 或 `~/.codex` 的 `config.toml` | 合并 `hooks.json`。在 [`/hooks`](https://developers.openai.com/codex/hooks/) 审核 `UserPromptSubmit` 与 `Stop` |
+| [Claude Code](https://code.claude.com/docs/en/mcp) | `~/.claude.json`，指定 `CLAUDE_CONFIG_DIR` 时在该目录使用 `.claude.json` | 合并个人 `~/.claude/settings.json` 或指定目录的 `settings.json` 中的[两项事件](https://code.claude.com/docs/en/hooks)。用 `/mcp` 检查服务 |
+| [Cursor](https://cursor.com/docs/agent/hooks) | `~/.cursor/mcp.json` | 在 `~/.cursor/hooks.json` 使用 `beforeSubmitPrompt` 和 `stop`。工作区必须只有一个根目录，并落在授权目录内 |
+| [Hermes Agent](https://github.com/NousResearch/hermes-agent) | `HERMES_HOME` 或 `%LOCALAPPDATA%/hermes` 下当前配置档的 `config.yaml`，识别 `active_profile` 及直接指向配置档的路径 | 启用独立的 `plugins/coclon_…` 插件，读取当前本地会话的新文本。忽略有委派标记的子任务。未标明来源的自动输入可能仍进入待审。旧版缺少会话接口时跳过 |
+| [DeepSeek Harness](https://github.com/deepseek-ai/deepseek-harness) | `DSH_HOME` 或 `~/.dsh` 的 `cordis.patch.yml` 和独立连接文件，**对所有配置档生效** | 加载本地 Cordis 事件插件。只收取本机用户来源的单段纯文本，跳过附件与远程目录 |
 
-这一项验证了可可龙的配置界面和模板生成，尚未用 Claude Code 的真实会话联调。这里的 `~` 是当前用户目录。
-
-[Claude Code MCP 文档](https://code.claude.com/docs/en/mcp) · [Hooks 配置](https://code.claude.com/docs/en/hooks)
+不需要自动发现时，只授予工具权限即可。Codex、Claude Code、Cursor 也可展开「手动配置」合并对应项，确认已经保存后点「已手动配置」。手动添加的部分需要自行移除。[实测版本及验证方法](client-tests.md)
 
 ## 其他本地 MCP 客户端
 
@@ -34,11 +35,8 @@
 
 | 客户端 | 个人配置方式 |
 | --- | --- |
-| [Cursor](https://cursor.com/guides/coding-agent-mcp) | 把服务合并到 `~/.cursor/mcp.json` 的 `mcpServers` |
 | [Gemini CLI](https://geminicli.com/docs/tools/mcp-server/) | 合并到个人 `~/.gemini/settings.json` 的 `mcpServers` |
 | [VS Code Copilot](https://code.visualstudio.com/docs/agents/reference/mcp-configuration) | 从「MCP: Add Server」选择个人配置。原生 Copilot 的 `mcp-config.json` 使用 `mcpServers`。编辑器管理的 `mcp.json` 使用 `servers`。按对应格式放入单个服务，补上 `"type": "stdio"` |
-| [Hermes Agent](https://hermesagent.com/docs/user-guide/features/mcp) | 在个人 `config.yaml` 的 `mcp_servers` 下建同名条目，将三个字段转为 YAML 字符串、列表和映射 |
-| [DeepSeek Harness](https://github.com/deepseek-ai/deepseek-harness/blob/master/packages/mcp/mcp-client/README.md) | 在私有 profile 中使用 `@deepseek-ai/dsh-mcp-client`，设置唯一的 `serverName` 和 `transport: stdio`，映射三个字段 |
 
 这个入口仅提供工具。客户端主动调用 `coclon_propose` 后会出现待确认建议。它不会自动处理该客户端的每一句话。配置「自定义模型 API」只影响资料识别，与客户端连接相互独立。
 

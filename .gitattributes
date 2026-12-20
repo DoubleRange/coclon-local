@@ -1,3 +1,4 @@
 * text=auto eol=lf
 vendor/** -text
+vendor/jsonc-parser/LICENSE whitespace=cr-at-eol
 *.png binary
