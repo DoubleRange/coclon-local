@@ -47,7 +47,7 @@ namespace Coclon {
             var folder=Btn("打开文件夹",()=>OpenFolder(Bundle.Home),"muted","FolderOpen");
             view.Children.Add(ListLine(Txt("资料目录"),folder,7));
             var quit=Btn("退出可可龙",Quit,"muted");Id(quit,"quit");
-            var license=Tiny("可可龙  1.1.0",()=>OpenFolder(System.IO.Path.Combine(Bundle.Runtime,"vendor")),"Info");
+            var license=Tiny("可可龙  1.1.1",()=>OpenFolder(System.IO.Path.Combine(Bundle.Runtime,"vendor")),"Info");
             license.ToolTip="查看开源组件许可";
             view.Children.Add(Space(Apart(AtLeft(license),quit),20));
         }

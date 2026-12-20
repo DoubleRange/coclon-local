@@ -2,7 +2,7 @@
 
 让不同的 AI Agent 用上你确认过的偏好、资料和技能。平时可可龙留在 Windows 托盘里，遇到值得留下的内容才会提醒你。
 
-**[下载 Windows x64 版](https://github.com/DoubleRange/coclon-local/releases/download/v1.1.0/coclon-local-1.1.0-windows-x64.zip)**　·　[版本与校验值](https://github.com/DoubleRange/coclon-local/releases/tag/v1.1.0)　·　[Agent 接入](docs/agents.md)　·　[English](README.en.md)
+**[下载 Windows x64 版](https://github.com/DoubleRange/coclon-local/releases/download/v1.1.1/coclon-local-1.1.1-windows-x64.zip)**　·　[版本与校验值](https://github.com/DoubleRange/coclon-local/releases/tag/v1.1.1)　·　[Agent 接入](docs/agents.md)　·　[English](README.en.md)
 
 <p align="center">
   <img src="docs/images/24-private.png" width="345" alt="后台提示是否要记住这个审美偏好，默认隐藏正文">
@@ -32,6 +32,12 @@
 四个新增客户端均用 Windows 真实命令行程序、隔离配置与本机模拟模型验证过。另测了 Claude Code 提交、本人修改确认、DeepSeek Harness 只读接手及撤回。未测试各客户端的图形界面和线上模型。[测试方法与版本](docs/client-tests.md)
 
 需要客户端能在同一台 Windows 电脑上启动本地进程。仅接受远程 URL 的客户端无法直接连接。[配置差异与两端验证](docs/agents.md)
+
+## 日常使用需要 API 吗
+
+可可龙默认用本机规则发现建议。提醒、本人审核、检索和 Agent 之间的交接都可以离线运行。各 Agent 自己的对话和推理仍使用各自配置的模型。
+
+想用模型辅助分类，可在「设置 → 自定义模型 API」测试并保存一套兼容配置。手动识别按次确认。后台模型需单独开启，暂停提醒不会停止模型请求。接口不可用时，仍能审核本机识别的建议。
 
 ## 资料归谁，在哪里用
 

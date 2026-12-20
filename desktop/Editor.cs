@@ -235,6 +235,7 @@ namespace Coclon {
             }
             bool dirty=false, automated=false, setType=!draft||preset!=null, setScene=!draft;
             bool followBody=row.Yes("titleDerived");
+            string derivedFrom=body.Text;
             name.TextChanged+=delegate{if(!automated)followBody=false;};
             var debounce=new DispatcherTimer{Interval=TimeSpan.FromMilliseconds(320)};
             Func<string> subtype=()=>KeyOf(typeBox).Split('/')[1];
@@ -305,7 +306,7 @@ namespace Coclon {
                         if(pos>=0)typeBox.SelectedIndex=pos;
                     }
                     if(!setScene)context.Text=suggested.Join("scenes");
-                    if(followBody)name.Text=suggested.S("title");
+                    if(followBody && sample!=derivedFrom){name.Text=suggested.S("title");derivedFrom=sample;}
                     if(String.IsNullOrWhiteSpace(name.Text))name.Tag=suggested.S("title");
                     if(final && String.IsNullOrWhiteSpace(name.Text))name.Text=suggested.S("title");
                     refreshType();
@@ -338,6 +339,7 @@ namespace Coclon {
                         if(pos<0)return;
                         typeBox.SelectedIndex=pos;setType=setScene=true;
                         context.Text=proposed.Join("scenes");name.Text=proposed.S("title");
+                        followBody=true;derivedFrom=text;
                         access.SelectedIndex=0;refreshType();
                         if(draft && advance.Visibility!=Visibility.Visible)expand();
                         dirty=true;

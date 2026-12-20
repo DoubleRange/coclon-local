@@ -330,3 +330,120 @@ test('custom scene needs an explicit match; stale private items cannot be addres
   owner('save',{id:item.id,revision:1,scope:'private'})
   assert.deepEqual(reader.recall({query:'修剪枝叶',scene:'园艺'}),[])
 })
+
+// A submission, a model request and a Stop event have different clocks.
+// Keep all three distinct so tests exercise the actual reminder deadlines.
+function pendingModel(t) {
+  const original=Date.now
+  const submitted=new Date(2026,11,20,12).valueOf()
+  let now=submitted
+  Date.now=()=>now
+  t.after(()=>{Date.now=original})
+  const fixture=temp(t)
+  const {owner,lib,grant,dir,capture}=fixture
+  const proposal=capture('以后剪辑短片时，我偏好自然的现场声。')
+  const since=submitted-1
+  const started=submitted+500
+  now=started
+  const job=owner('modelJob',{since})
+  assert.equal(job.id,proposal.id)
+  const ref={id:job.id,revision:job.revision}
+  const result={title:'保留自然的现场声',subtype:'taste',scenes:['视频创作']}
+  const apply=()=>owner('modelApply',{...ref,result}).applied
+  const finish=()=>owner('modelFinish',ref)
+  const stop=()=>{
+    now=started+100
+    lib.capture(grant.hookToken,{cwd:dir,hook_event_name:'Stop',session_id:'abc'})
+  }
+  const tickAt=timestamp=>{
+    now=timestamp
+    return owner('tick',{allowAlert:true}).alert
+  }
+  return {...fixture,submitted,started,since,ref,result,apply,finish,stop,tickAt}
+}
+
+test('Stop waits for in-flight classification and a due reminder is released as soon as it succeeds',t=>{
+  const {started,ref,result,apply,stop,tickAt,owner}=pendingModel(t)
+  stop()
+  assert.ok(!tickAt(started+1300))
+  assert.ok(!tickAt(started+11999))
+  assert.equal(apply(),true)
+  const alert=tickAt(started+11999)
+  assert.equal(alert.id,ref.id)
+  assert.equal(alert.revision,ref.revision+1)
+  assert.equal(owner('detail',ref).title,result.title)
+})
+
+test('12 seconds after request start a due reminder can show and a late model reply is discarded',t=>{
+  const {started,ref,apply,stop,tickAt,owner}=pendingModel(t)
+  const before=owner('detail',ref)
+  stop()
+  assert.ok(!tickAt(started+11999))
+  const alert=tickAt(started+12000)
+  assert.equal(alert.id,ref.id)
+  assert.equal(alert.revision,ref.revision)
+  assert.equal(apply(),false)
+  const after=owner('detail',ref)
+  assert.equal(after.title,before.title)
+  assert.equal(after.revision,before.revision)
+  assert.equal(after.status,'pending')
+})
+
+test('finishing a failed model request releases the due reminder without accepting or retrying the job',t=>{
+  const {started,since,ref,finish,apply,stop,tickAt,owner}=pendingModel(t)
+  stop()
+  assert.ok(!tickAt(started+1500))
+  finish()
+  assert.deepEqual(owner('modelJob',{since}),{})
+  assert.equal(apply(),false)
+  const alert=tickAt(started+1500)
+  assert.equal(alert.id,ref.id)
+  assert.equal(alert.revision,ref.revision)
+})
+
+test('without Stop a finished model request preserves the 45 second reminder fallback from submission',t=>{
+  const {submitted,ref,finish,tickAt}=pendingModel(t)
+  finish()
+  assert.ok(!tickAt(submitted+44999))
+  assert.equal(tickAt(submitted+45000).id,ref.id)
+})
+
+test('showing a different due suggestion does not consume a pending model reminder',t=>{
+  const {started,ref,client,apply,stop,tickAt}=pendingModel(t)
+  const other=client.propose(note)
+  stop()
+  const first=tickAt(started+2500)
+  assert.equal(first.count,1)
+  assert.equal(first.id,other.id)
+  assert.equal(apply(),true)
+  assert.equal(tickAt(started+2500+60000).id,ref.id)
+})
+
+test('model titles follow owner edits so deleted words are not shared through the title',t=>{
+  const {owner,client,decide,apply,ref,result}=pendingModel(t)
+  assert.equal(apply(),true)
+  const value=owner('open',ref)
+  assert.equal(value.title,result.title)
+  assert.equal(value.titleDerived,true)
+  const body='短片转场保留轻微环境音。'
+  const saved=decide(value,'approve',{scope:'project',changes:{title:value.title,body}})
+  assert.equal(saved.title,body)
+  const shared=client.recall({query:'环境音'})
+  assert.equal(shared.length,1)
+  assert.equal(shared[0].title,body)
+  assert.ok(!JSON.stringify(shared).includes('现场声'))
+  assert.deepEqual(client.recall({query:'现场声'}),[])
+})
+
+test('a title written by the owner during model review survives later body edits',t=>{
+  const {owner,client,decide,apply,ref}=pendingModel(t)
+  assert.equal(apply(),true)
+  const value=owner('open',ref)
+  const title='我的短片混音要点'
+  const saved=decide(value,'approve',{scope:'project',changes:{title,body:'短片保留环境音。'}})
+  assert.equal(saved.title,title)
+  assert.ok(!owner('open',saved).titleDerived)
+  const next=owner('save',{id:saved.id,revision:saved.revision,scope:'project',body:'短片保留轻微环境音。'})
+  assert.equal(next.title,title)
+  assert.equal(client.recall({query:'环境音'})[0].title,title)
+})

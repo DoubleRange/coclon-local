@@ -150,17 +150,26 @@ namespace Coclon {
             if(service==null || service.Since==0 || background!=null || exiting)return;
             var cancel=new CancellationTokenSource();
             background=cancel;
+            Map job=null;
             try {
-                var job=await db.Call("modelJob",new{since=service.Since});
-                if(job.S("id")=="" || model!=service || exiting || cancel.IsCancellationRequested)return;
-                var result=await service.Recognize(job.S("body"),cancel.Token);
-                if(model!=service || exiting || cancel.IsCancellationRequested)return;
-                var ok=await db.Call("modelApply",new{id=job.S("id"),revision=job.N("revision"),result});
-                modelError="";
-                if(ok.Yes("applied")) latestVersion=-1;
+                job=await db.Call("modelJob",new{since=service.Since});
+                if(job.S("id")!="" && model==service && !exiting && !cancel.IsCancellationRequested) {
+                    var result=await service.Recognize(job.S("body"),cancel.Token);
+                    if(model==service && !exiting && !cancel.IsCancellationRequested) {
+                        var ok=await db.Call("modelApply",new{id=job.S("id"),revision=job.N("revision"),result});
+                        modelError="";
+                        if(ok.Yes("applied")) {latestVersion=-1;job=null;}
+                    }
+                }
             }catch{
                 if(model==service && !cancel.IsCancellationRequested) modelError="上次模型请求未完成，已保留本机识别结果。";
-            }finally {cancel.Dispose();background=null;}
+            }
+            // Release the local reminder immediately on provider failure or cancellation.
+            if(!exiting && job!=null && job.S("id")!="") {
+                try {await db.Call("modelFinish",new{id=job.S("id"),revision=job.N("revision")});}
+                catch { /* The local deadline also survives a process restart. */ }
+            }
+            cancel.Dispose();background=null;
         }
         async Task ModelSettings() {
             var dialog=new Sheet(this,"自定义模型 API",553,616);

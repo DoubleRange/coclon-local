@@ -1,6 +1,6 @@
 # 本机交接中的开源组件
 
-## Windows 1.1.0 中的组合
+## Windows 1.1.1 中的组合
 
 可可龙把本地笔记、技能包、版本对比与 Agent 工具放在同一审核流程里。下面区分随应用分发的代码、仅开发时使用的测试器，以及借鉴的设计。本项目自有代码使用 [MIT 许可](../LICENSE)，第三方组件保留各自许可。
 
@@ -21,5 +21,5 @@
 
 - [Codex MCP](https://developers.openai.com/codex/mcp/)、[事件信任](https://developers.openai.com/codex/hooks/)及 [App Server 协议](https://developers.openai.com/codex/app-server/)用于配置与隔离发现验证。本人点击确认才写入。程序不替用户信任事件。
 - 对接 [Claude Code](https://code.claude.com/docs/en/hooks)、[Cursor](https://cursor.com/docs/agent/hooks)、[Hermes Agent](https://github.com/NousResearch/hermes-agent) 和 [DeepSeek Harness](https://github.com/deepseek-ai/deepseek-harness) 的输入和会话事件。只分发本项目的适配代码。[实测版本与范围](client-tests.md)
-- API 适配 [Chat Completions](https://developers.openai.com/api/reference/resources/chat/subresources/completions/methods/create) 和 [Responses](https://developers.openai.com/api/reference/resources/responses/methods/create)。兼容服务参考 [Ollama](https://docs.ollama.com/openai) 与 [DeepSeek](https://api-docs.deepseek.com/api/create-chat-completion)。只在回环模拟服务上验收，未测试这些提供商的真人账号或最新模型。
+- API 适配 [Chat Completions](https://developers.openai.com/api/reference/resources/chat/subresources/completions/methods/create) 和 [Responses](https://developers.openai.com/api/reference/resources/responses/methods/create)。兼容服务参考 [Ollama](https://docs.ollama.com/openai) 与 [DeepSeek](https://api-docs.deepseek.com/api/create-chat-completion)。Chat Completions 使用两套真实兼容配置验证。Responses 和异常响应处理使用本机模拟服务测试。
 - 配置使用 [Windows 当前用户数据保护](https://learn.microsoft.com/en-us/dotnet/api/system.security.cryptography.protecteddata?view=netframework-4.8.1)。手动复制连接时设置 [Windows 剪贴板排除标记](https://learn.microsoft.com/en-us/windows/win32/dataxchg/clipboard-formats)，第三方剪贴板软件仍可能访问。

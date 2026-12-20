@@ -2,7 +2,7 @@
 
 Keep your preferences, reference material and skills on Windows. An agent can suggest a change. You decide what to save, what to edit and which agents can read the result.
 
-**[Download for Windows x64](https://github.com/DoubleRange/coclon-local/releases/download/v1.1.0/coclon-local-1.1.0-windows-x64.zip)** · [Release and checksum](https://github.com/DoubleRange/coclon-local/releases/tag/v1.1.0) · [简体中文](README.md)
+**[Download for Windows x64](https://github.com/DoubleRange/coclon-local/releases/download/v1.1.1/coclon-local-1.1.1-windows-x64.zip)** · [Release and checksum](https://github.com/DoubleRange/coclon-local/releases/tag/v1.1.1) · [简体中文](README.md)
 
 The desktop interface is in Simplified Chinese. The offline rules focus on short Chinese prompts.
 
@@ -29,7 +29,7 @@ Each client must be able to start the local Windows process. The folder filter a
 
 ## Privacy and development
 
-Suggestions are stored locally for your review. Personal profiles and reflections stay private through the agent interface. You can opt into a compatible model API for classification. Background use requires a separate opt-in. Keep the default offline settings for sensitive work.
+COCLON's local discovery, owner review, retrieval and sharing work without an API key. Each agent uses its own model for conversation. Personal profiles and reflections stay private through the agent interface. You can configure one compatible model API at a time for classification. Background use requires a separate opt-in. Pausing reminders does not stop model requests. Keep the default offline settings for sensitive work.
 
 The SQLite database is not encrypted at rest. Other programs with access to your Windows files may read it. Keep configuration files and connection secrets private. Closing or quitting the app does not revoke a connection.
 
