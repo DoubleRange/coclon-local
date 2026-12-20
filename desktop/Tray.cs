@@ -180,7 +180,7 @@ namespace Coclon {
                 bool organize=model!=null && model.Since>0 && background==null;
                 var t=await db.Call("tick",new{allowAlert=allow && !organize});
                 if(exiting)return;
-                if(t.N("pending")>0 && organize) {
+                if(organize && (t.N("pending")>0 || model.Multi)) {
                     TryOrganize();
                     if(allow)t=await db.Call("tick",new{allowAlert=true});
                     if(exiting)return;

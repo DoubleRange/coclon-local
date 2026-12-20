@@ -108,6 +108,7 @@ namespace Coclon {
         }
         public async Task Start() {
             ReadModel();
+            await ResetSemantic();
             await ShowPage("pending");
             StartTray();
             Content=workspace;ready=true;

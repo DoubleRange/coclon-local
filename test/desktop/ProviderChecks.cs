@@ -22,7 +22,7 @@ namespace Coclon {
         readonly JavaScriptSerializer json=new JavaScriptSerializer();
         public ProviderCheck(){server.Start(1);}
         public void Dispose(){server.Stop();}
-        public Task Serve(int status=200,bool response=false,bool valid=true){
+        public Task Serve(int status=200,bool response=false,bool valid=true,bool semantic=false){
             return Task.Run(async ()=>{
                 using(var socket=await server.AcceptTcpClientAsync())using(var stream=socket.GetStream()){
                     Requests++;
@@ -43,6 +43,7 @@ namespace Coclon {
                     while(pos<size){int n=await stream.ReadAsync(data,pos,size-pos);if(n==0)throw new Exception("early EOF");pos+=n;}
                     Sent=Encoding.UTF8.GetString(data);
                     string annotation=json.Serialize(new{title="模型识别的标题",subtype="taste",scenes=new[]{"视频创作"},scope="project",command="not-executed",body="此改写不能生效"});
+                    if(semantic)annotation=json.Serialize(new{action="suggest",subtype="taste",scene="产品设计",topic="界面信息密度",title="界面保持简洁",body="我偏好界面只保留主要操作，把低频选项折叠起来。",indices=new[]{1,2,3},scope="agents",evidence="forged"});
                     string payload=response?json.Serialize(new{output=new[]{new{type="message",content=new[]{new{type="output_text",text=annotation}}}}}):
                         json.Serialize(new{choices=new[]{new{message=new{content=annotation}}}});
                     if(!valid)payload="<html>invalid</html>";
@@ -69,6 +70,13 @@ namespace Coclon {
                 string password="qa-secret-never-persist-in-clear";
                 var replying=local.Serve();
                 Inspect("自定义模型 API",async sheet=>{
+                    var auto=Checks.Find<CheckBox>(sheet,"model-automatic");
+                    var multi=Checks.Find<CheckBox>(sheet,"model-multi");
+                    Checks.Assert(!multi.IsEnabled && multi.IsChecked==false,"multi-turn opt-in off by default");
+                    auto.IsChecked=true;multi.IsChecked=true;
+                    Checks.Assert(multi.IsEnabled,"multi-turn available with background model");
+                    auto.IsChecked=false;
+                    Checks.Assert(!multi.IsEnabled && multi.IsChecked==false,"disabling background also clears multi-turn consent");
                     Checks.Find<TextBox>(sheet,"model-url").Text=local.Address;
                     Checks.Find<TextBox>(sheet,"model-name").Text="mock/model";
                     Checks.Find<PasswordBox>(sheet,"model-key").Password=password;
@@ -126,7 +134,34 @@ namespace Coclon {
                 await replying;
                 item=(await db.Call("list",new{query=badText})).Rows("items").Single();
                 Checks.Assert(modelError!="" && item.S("subtype")=="taste" && item.S("status")=="pending","local fallback keeps candidate after API failure");
-                LocalModel.Clear();ReadModel();modelError="";
+                var multiLink=await db.Call("connect",new{name="Codex",automatic=true,canRead=true,canPropose=true,folder=Bundle.Home});
+                model.Multi=true;model.Save();ReadModel();await ResetSemantic();
+                var lines=new[]{"首页只留一个保存按钮，其余操作收进更多。","导出弹窗只保留主要操作，高级选项折叠起来。","设置页面把低频选项藏起来，只露出最常用的操作。"};
+                foreach(var text in lines){
+                    await Fire(multiLink,"UserPromptSubmit",text);
+                    await Fire(multiLink,"Stop","");
+                }
+                await Task.Delay(950);
+                replying=local.Serve(semantic:true);
+                TryOrganize();
+                await Checks.Until(()=>background==null,"multi-turn response");
+                if(!replying.IsCompleted)throw new Exception("missing multi-turn request");
+                await replying;
+                Checks.Assert(lines.All(s=>local.Sent.Contains(s)) && !local.Sent.Contains("助手推测") && !local.Sent.Contains("focused-test") &&
+                    !local.Sent.Contains(Bundle.Home) && !local.Sent.Contains("Codex"),"provider receives only the selected user messages");
+                var row=(await db.Call("list",new{status="pending",query="低频选项"})).Rows("items").Single();
+                var proof=await db.Call("detail",new{id=row.S("id")});
+                Checks.Assert(proof.S("scope")=="private" && proof.N("evidenceCount")==3 && !proof.S("evidence").Contains("forged") &&
+                    lines.All(s=>proof.S("evidence").Contains(s)),"multi-turn quote provenance and private pending status");
+                await Reload();
+                Inspect("确认建议",async sheet=>{
+                    await Checks.Shot(sheet,"semantic-review");
+                    Inspect("查看依据",async child=>{await Checks.Shot(child,"semantic-evidence");child.Close();});
+                    Checks.Press(Checks.Named(sheet,"查看 3 条依据"));
+                    Checks.Press(Checks.Named(sheet,"稍后"));
+                });
+                await OpenRecord(row.S("id"));
+                LocalModel.Clear();ReadModel();modelError="";await ResetSemantic();
                 Checks.Assert(!LocalModel.Exists && model==null,"provider settings removed");
             }
         }

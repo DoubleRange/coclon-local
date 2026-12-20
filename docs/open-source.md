@@ -1,6 +1,6 @@
 # 本机交接中的开源组件
 
-## Windows 1.3.0 中的组合
+## Windows 1.4.0 中的组合
 
 可可龙把本地笔记、技能包、版本对比与 Agent 工具放在同一审核流程里。下面区分随应用分发的代码、仅开发时使用的测试器，以及借鉴的设计。本项目自有代码使用 [MIT 许可](../LICENSE)，第三方组件保留各自许可。
 
@@ -14,6 +14,7 @@
 |[Lucide](https://github.com/lucide-icons/lucide) 1.8.0|从发行包取所需线性图标数据，用 WPF 图形控件渲染。书本应用图标由本项目独立绘制。|[图形数据](../vendor/lucide/desktop.json) 与 [ISC、Feather MIT 声明](../vendor/lucide/LICENSE)|
 |[MCP 官方 Python SDK](https://github.com/modelcontextprotocol/python-sdk)|独立协议客户端实际验证三会话、读取边界、附件与撤权。桌面运行无需 Python。|仅提供[测试脚本](../scripts/check-agents.py)，不附 SDK|
 |[Basic Memory](https://docs.basicmemory.com/concepts/knowledge-format/)、[Agent Skills](https://agentskills.io/specification)、[Mem0](https://github.com/mem0ai/mem0)|借鉴项目归属、Markdown 格式、按需读取技能文件、可追溯的变更。桌面端独立实现候选队列、审核、成对撤销和跨场景授权。|格式兼容与设计参考，不分发上述服务|
+|[LangMem](https://github.com/langchain-ai/langmem)、[Mem0 记忆管理](https://github.com/mem0ai/mem0/blob/main/mem0/memory/main.py)|参考后台整理、限定记忆范围和对照已有记录的做法。可可龙在本机按授权和目录隔离，模型只交回建议和依据编号，内容需本人确认。|独立实现，未引入对应服务、SDK 或代码|
 
 随包的 JavaScript 依赖保留上游许可。jsonc-parser 和 yaml 来自 npm 发行包，使用 esbuild 0.25.12 的 `--bundle --platform=node --format=cjs` 从 `lib/esm/main.js` 和 `dist/index.js` 构建。桌面应用使用 Windows 的 WPF 和 .NET Framework。启动时会校验运行目录文件与内置摘要是否一致。此检查不能代替发布者数字签名。
 

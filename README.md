@@ -2,7 +2,7 @@
 
 让不同的 AI Agent 用上你确认过的偏好、资料和技能。平时可可龙留在 Windows 托盘里，遇到值得留下的内容才会提醒你。
 
-**[下载 Windows x64 版](https://github.com/DoubleRange/coclon-local/releases/download/v1.3.0/coclon-local-1.3.0-windows-x64.zip)**　·　[版本与校验值](https://github.com/DoubleRange/coclon-local/releases/tag/v1.3.0)　·　[Agent 接入](docs/agents.md)　·　[English](README.en.md)
+**[下载 Windows x64 版](https://github.com/DoubleRange/coclon-local/releases/download/v1.4.0/coclon-local-1.4.0-windows-x64.zip)**　·　[版本与校验值](https://github.com/DoubleRange/coclon-local/releases/tag/v1.4.0)　·　[Agent 接入](docs/agents.md)　·　[English](README.en.md)
 
 <p align="center">
   <img src="docs/images/24-private.png" width="345" alt="后台提示是否要记住这个审美偏好，默认隐藏正文">
@@ -53,6 +53,19 @@
 可可龙默认用本机规则发现建议。提醒、本人审核、检索和 Agent 之间的交接都可以离线运行。各 Agent 自己的对话和推理仍使用各自配置的模型。
 
 想用模型辅助分类，可在「设置 → 自定义模型 API」测试并保存一套兼容配置。手动识别按次确认。后台模型需单独开启，暂停提醒不会停止模型请求。接口不可用时，仍能审核本机识别的建议。
+
+### 反复提到的习惯，什么时候会提醒？
+
+假如你在首页要求「只留一个保存按钮」，做导出弹窗时把高级选项折叠，改设置页时又要求收起低频选项。开启**多轮识别**后，模型可以建议「界面只展示主要操作，低频选项收进更多」。点「查看 3 条依据」能核对每句原话和来源。你可以改写、忽略或确认，默认仅自己可见。
+
+<p>
+  <img src="docs/images/semantic-review.png" width="400" alt="一条待本人确认的审美建议">
+  <img src="docs/images/semantic-evidence.png" width="360" alt="点开后核对三条原话的来源">
+</p>
+
+此功能默认关闭。升级后请用新版重新接入需要自动发现的 Agent，授权工作目录并按客户端提示启用事件。然后在「设置 → 自定义模型 API」开启后台整理，再勾选「多轮识别」并确认服务地址。
+
+**发送范围会扩大。** 同一工作目录和授权范围内，近 30 分钟的 3 至 6 条符合条件的新输入可跨 Agent 一起发给所选模型，包括没有单独触发建议的原话。外部服务可能留存内容或产生费用，本机过滤可能漏掉隐私。只建议偏好和审美，已有技能仍由你单独确认导入。[了解筛选、暂存和去重规则](docs/desktop-architecture.md#多轮识别)
 
 ## 资料归谁，在哪里用
 

@@ -155,14 +155,16 @@ namespace Coclon {
                 tools.Children.Add(fileButton);
             }
             if(row.N("revision")>1)tools.Children.Add(Go("版本记录",()=>History(sheet,row),"muted","History"));
-            if(pending && row.S("evidence")!="")tools.Children.Add(Tiny("查看依据",()=>{
-                var source=new Sheet(sheet,"查看依据",542,423);
-                source.Add(Heading("查看依据"),Space(Hint("仅供本人核对，不会随记录交给 Agent。"),6),Space(ReadOnly(row.S("evidence"),194),15));
+            long proofCount=row.N("evidenceCount");
+            if(pending && row.S("evidence")!="")tools.Children.Add(Tiny(proofCount>0?"查看 "+proofCount+" 条依据":"查看依据",()=>{
+                var source=new Sheet(sheet,"查看依据",542,445);
+                source.Add(Heading(proofCount>0?"识别依据":"查看依据"),Space(Hint("仅供本人核对，不会随记录交给 Agent。"),6),Space(ReadOnly(row.S("evidence"),209),15));
                 source.Cancel("关闭");source.ShowDialog();
             },"BookOpen"));
             if(fresh)sheet.Add(Apart(heading,tools));
             else {
-                var meta=One((pending?"来自 ":"")+row.S("source")+(routing || state.A("personalTypes").Contains(row.S("subtype"))?"":"  ·  "+ProjectName(row.S("projectId")))+(targeted?"  ·  修订":archived?"  ·  已归档":""),13.5,"fade");
+                string origin=proofCount>0?"多轮识别":(pending?"来自 ":"")+row.S("source");
+                var meta=One(origin+(routing || state.A("personalTypes").Contains(row.S("subtype"))?"":"  ·  "+ProjectName(row.S("projectId")))+(targeted?"  ·  修订":archived?"  ·  已归档":""),13.5,"fade");
                 meta.ToolTip=row.Time("updatedAt");
                 if(row.Yes("modelAssisted"))meta.Text+="  ·  模型辅助分类";
                 sheet.Add(Apart(Apart(meta,new Border{Width=6}),tools));

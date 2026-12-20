@@ -2,7 +2,7 @@
 
 Keep your preferences, reference material and skills on Windows. An agent can suggest a change. You decide what to save, what to edit and which agents can read the result.
 
-**[Download for Windows x64](https://github.com/DoubleRange/coclon-local/releases/download/v1.3.0/coclon-local-1.3.0-windows-x64.zip)** · [Release and checksum](https://github.com/DoubleRange/coclon-local/releases/tag/v1.3.0) · [简体中文](README.md)
+**[Download for Windows x64](https://github.com/DoubleRange/coclon-local/releases/download/v1.4.0/coclon-local-1.4.0-windows-x64.zip)** · [Release and checksum](https://github.com/DoubleRange/coclon-local/releases/tag/v1.4.0) · [简体中文](README.md)
 
 The desktop interface is in Simplified Chinese. The offline rules focus on short Chinese prompts.
 
@@ -36,6 +36,10 @@ Open **技能** to see existing skills from supported local directories. Select 
 ## Privacy and development
 
 COCLON's local discovery, owner review, retrieval and sharing work without an API key. Each agent uses its own model for conversation. Personal profiles and reflections stay private through the agent interface. You can configure one compatible model API at a time for classification. Background use requires a separate opt-in. Pausing reminders does not stop model requests. Keep the default offline settings for sensitive work.
+
+**Multi-turn recognition (多轮识别)** is a second opt-in under **设置 → 自定义模型 API**. Reconnect older clients with the new runtime and enable prompt events for the working folder. The feature can send 3–6 recent user messages from the same directory and project scope across connected agents to the configured model, including inputs that did not trigger an individual suggestion. The window covers 30 minutes of new input. Local filters can miss sensitive text. Your provider may store requests and charge for usage.
+
+The model can propose a recurring preference or aesthetic choice. Review the [suggestion](docs/images/semantic-review.png) and its [local source quotes](docs/images/semantic-evidence.png) before saving. Quotes stay out of agent recall. Skill import still requires separate owner confirmation.
 
 The SQLite database is not encrypted at rest. Other programs with access to your Windows files may read it. Keep configuration files and connection secrets private. Closing or quitting the app does not revoke a connection.
 

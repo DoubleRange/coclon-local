@@ -59,4 +59,6 @@ try {
     }
     if (!process.stdout.write(JSON.stringify(reply)+'\n')) await once(process.stdout,'drain')
   }
-} finally { lib.close() }
+} finally {
+  try{lib.owner('semanticMode',{since:0})}finally{lib.close()}
+}
