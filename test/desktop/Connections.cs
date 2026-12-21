@@ -18,9 +18,9 @@ namespace Coclon {
         [DllImport("user32.dll",CharSet=CharSet.Unicode)] static extern bool PostMessage(IntPtr window,uint message,IntPtr wParam,IntPtr lParam);
 
         // Target only this test sheet's own native confirmation. Never send desktop-wide input.
-        static async Task ConfirmRemoval(Sheet sheet) {
+        static async Task ConfirmRemoval(Window sheet,string caption="撤销连接") {
             var owner=new WindowInteropHelper(sheet).Handle;
-            if(!Bundle.Isolated || owner==IntPtr.Zero || sheet.Title!="管理连接")throw new InvalidOperationException();
+            if(!Bundle.Isolated || owner==IntPtr.Zero || (caption=="撤销连接"?sheet.Title!="管理连接":caption!="开启全部提醒"))throw new InvalidOperationException();
             const uint EnabledPopup=6, Owner=4, Click=0x00F5;
             var title=new StringBuilder(80);
             IntPtr ok=IntPtr.Zero;
@@ -28,7 +28,7 @@ namespace Coclon {
                 var box=GetWindow(owner,EnabledPopup);
                 if(box==IntPtr.Zero || GetWindow(box,Owner)!=owner)return false;
                 GetWindowText(box,title,title.Capacity);
-                if(title.ToString()!="撤销连接")return false;
+                if(title.ToString()!=caption)return false;
                 ok=GetDlgItem(box,1);
                 return ok!=IntPtr.Zero;
             },"missing removal confirmation");
@@ -45,14 +45,9 @@ namespace Coclon {
                 Checks.Assert(hook.IsEnabled && hook.IsChecked!=true && !folder.IsVisible,key+" discovery starts off");
                 hook.IsChecked=true;
                 await Dispatcher.Yield(DispatcherPriority.ApplicationIdle);
-                Checks.Assert(folder.IsVisible,key+" discovery needs a folder");
+                Checks.Assert(!folder.IsVisible && folder.Text=="",key+" optional directory stays folded");
                 await Checks.Shot(setup,"connect-"+key);
                 var grant=Checks.Find<Button>(setup,"grant");
-                Checks.Press(grant);
-                await Checks.Until(()=>!setup.Busy,"missing folder validation");
-                Checks.Assert(setup.Error.IsVisible && setup.IsVisible,key+" cannot continue without a folder");
-                folder.Text=Bundle.Home;
-                Checks.Assert(!setup.Error.IsVisible,key+" clears the folder warning when corrected");
                 Inspect("接入 "+label,async config=>{
                     var apply=Checks.Find<Button>(config,"install-client");
                     Checks.Assert(InsideView(apply,config) && !Checks.Tree<TextBox>(config).Any(t=>t.IsVisible) &&
@@ -70,7 +65,7 @@ namespace Coclon {
             var root=Path.Combine(Bundle.Home,"test-"+key);
             if(key=="cursor")root=Path.Combine(root,".cursor");
             var paths=files.Select(f=>Path.Combine(root,String.Format(f,id.Substring(0,8)))).ToArray();
-            Checks.Assert(link.S("name")==label && link.Yes("installed") && link.S("folder")==Bundle.Home &&
+            Checks.Assert(link.S("name")==label && link.Yes("installed") && link.Yes("allWorkspaces") && link.S("folder")=="" &&
                 link.Yes("canRead") && link.Yes("canPropose") && paths.All(File.Exists),key+" installed with discovery");
             Inspect("管理连接",async sheet=>{
                 var remove=Checks.Find<Button>(sheet,"revoke");

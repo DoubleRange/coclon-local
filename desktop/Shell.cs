@@ -380,7 +380,7 @@ namespace Coclon {
             var controls=Row();
             if(pending) {
                 controls.Children.Add(Go("忽略",()=>Decision(item,"reject"),"muted"));
-                bool canOrganize=item.Yes("organize") && model!=null && model.Since>0 && item.N("updatedAt")>model.Since;
+                bool canOrganize=item.Yes("organize") && background==null && model!=null && model.Since>0 && item.N("updatedAt")>model.Since;
                 controls.Children.Add(Space(Go(canOrganize?"整理并查看":"查看建议",()=>canOrganize?OrganizeAndOpen(item):OpenRecord(id),"main","ChevronRight"),0,0,0,6));
             }else if(status=="archived") {
                 controls.Children.Add(Go("永久删除",()=>Decision(item,"delete"),"muted"));
@@ -404,10 +404,17 @@ namespace Coclon {
             return Space(Col(hit,Space(captions,4,6)),14,0,15);
         }
         async Task OpenRecord(string id) {
+            await StopRouteForReview(id);
             var detail=await db.Call("open",new{id});
             await Edit(detail,null);
         }
         async Task Decision(Map row,string action) {
+            if(action=="reject" && row.S("id")==routingId) {
+                await StopRouteForReview(row.S("id"));
+                var current=await db.Call("detail",new{id=row.S("id")});
+                if(current.S("status")=="pending" && current.Yes("modelAssisted") &&
+                    current.N("revision")==row.N("revision")+1)row=current;
+            }
             if(action=="delete" && !Confirm(this,"将永久删除「"+Flat(row.S("title"),65)+"」和它的历史版本。此操作无法撤销。","永久删除"))return;
             if(action=="restore" && row.S("scope")!="private" &&
                 !Confirm(this,"恢复后，这条已确认的资料将再次按原范围供 Agent 使用。","恢复记录"))return;

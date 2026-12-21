@@ -109,6 +109,18 @@ namespace Coclon {
             Checks.Press(Checks.Named(this,"连接 Agent"));
             await Checks.Until(()=>Checks.Tree<Button>(this).Any(b=>AutomationProperties.GetAutomationId(b)=="connect-cursor"),"inbox opens detected clients");
             await Checks.Shot(this,"discovery");
+            var consent=ConfirmRemoval(this,"开启全部提醒");
+            Checks.Press(Checks.Find<Button>(this,"enable-reminders"));
+            await consent;
+            await Checks.Until(()=>state.Rows("links").Length==3,"one consent for detected agents");
+            var alerts=state.Rows("links");
+            Checks.Assert(alerts.All(a=>a.Yes("eventsOnly") && a.Yes("allWorkspaces") && !a.Yes("canRead")),"one click covers all detected agents without read grants");
+            await Checks.Shot(this,"reminders-on");
+            foreach(var a in alerts) {
+                await db.Call("detachClient",new{id=a.S("id"),confirm=true});
+                await db.Call("revoke",new{id=a.S("id")});
+            }
+            await Reload(true);feedback.Visibility=Visibility.Collapsed;
             Inspect("新建项目",async s=>{
                 var box=Checks.Find<TextBox>(s,"project-name");
                 string duplicate=ProjectName(DefaultProject);

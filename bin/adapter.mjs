@@ -20,10 +20,11 @@ async function hook() {
   if(event?.hook_event_name==='beforeSubmitPrompt'||event?.hook_event_name==='stop'){
     const submit=event.hook_event_name==='beforeSubmitPrompt'
     if(submit)reply='{"continue":true}'
-    // Cursor supplies workspace roots, not a reliable file or terminal cwd.
-    // Never guess which project owns input in a multi-root workspace.
-    if(!Array.isArray(event.workspace_roots)||event.workspace_roots.length!==1)return
+    // Multi-root input requires a global grant. Never treat the first root
+    // as the owner of this message or mix it into single-folder history.
+    if(!Array.isArray(event.workspace_roots)||!event.workspace_roots.length||event.workspace_roots.length>32)return
     event={hook_event_name:submit?'UserPromptSubmit':'Stop',
+      ...(event.workspace_roots.length>1?{cursorRoots:event.workspace_roots}:{}),
       cwd:event.workspace_roots[0],session_id:event.conversation_id||event.session_id,
       prompt:submit?event.prompt:undefined}
   }

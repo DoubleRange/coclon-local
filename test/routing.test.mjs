@@ -107,6 +107,43 @@ test('model suggests a project, project names and paths stay local, scopes are n
   assert.equal(owner('detail',protectedRow).projectId,film)
 })
 
+test('project model can disambiguate the target of a task and cannot turn a preference into a skill',t=>{
+  const {owner,capture,paper}=setup(t)
+  const since=Date.now()-5000
+  const row=capture('海岸短片','记住以后整理「经济学论文」项目时，将参考文献的摘要翻译成中文附上。')
+  const job=owner('modelJob',{since,id:row.id})
+  const result={subtype:'method',scenes:['学术研究'],title:'论文摘要',project:'经济学论文'}
+  assert.equal(owner('modelApply',{...job,result}).applied,true)
+  const draft=owner('detail',row)
+  assert.equal(draft.projectId,paper)
+  assert.equal(draft.projectReason,'model')
+  assert.equal(draft.subtype,'preference')
+  assert.equal(draft.scope,'private')
+  const another=capture('','记住以后整理岛屿调查项目的文献时都要注明出处。')
+  const next=owner('modelJob',{since,id:another.id})
+  owner('modelApply',{...next,result:{...result,subtype:'decision',project:'岛屿调查项目'}})
+  const reviewed=owner('detail',another)
+  assert.equal(reviewed.suggestedProject,'岛屿调查')
+  assert.equal(reviewed.subtype,'preference')
+})
+
+test('an explicit project survives missing model fields without turning generic nouns into projects',t=>{
+  const {owner,capture,inbox}=setup(t)
+  const since=Date.now()-5000
+  const row=capture('','记住以后跟进晨星调研项目的论文时都要列出数据来源。')
+  assert.equal(row.suggestedProject,'晨星调研')
+  const job=owner('modelJob',{since,id:row.id})
+  owner('modelApply',{...job,result:{subtype:'preference',scenes:[],title:'数据来源',project:''}})
+  const draft=owner('detail',row)
+  assert.equal(draft.suggestedProject,'晨星调研')
+  assert.deepEqual(draft.scenes,['学术研究'])
+  assert.equal(draft.projectId,inbox)
+  for(const name of ['不同','每个','这两个','我们负责的','甲方和乙方','其他','某个']){
+    const route=routeProject([],inbox,{body:'以后参与'+name+'项目时请留底稿。'})
+    assert.equal(route.reason,'inbox')
+  }
+})
+
 test('new projects require owner confirmation and ambiguous evidence never silently chooses the last project',t=>{
   const {owner,capture,inbox,approve}=setup(t)
   const count=owner('state').projects.length

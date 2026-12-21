@@ -138,6 +138,24 @@ namespace Coclon {
                 item=(await db.Call("list",new{query=badText})).Rows("items").Single();
                 Checks.Assert(modelError!="" && item.S("subtype")=="taste" && item.S("status")=="pending","local fallback keeps candidate after API failure");
                 var multiLink=await db.Call("connect",new{name="Codex",automatic=true,canRead=true,canPropose=true,folder=Bundle.Home});
+                var autoText="记住以后拍摄素材时优先保留自然光。";
+                await Fire(multiLink,"UserPromptSubmit",autoText);
+                await Fire(multiLink,"Stop","");
+                var routed=(await db.Call("list",new{query="拍摄素材时"})).Rows("items").Single();
+                var incoming=new Map{{"id",routed.S("id")},{"count",1},{"autoRoute",true},{"organize",true}};
+                var calls=local.Requests;
+                await RouteAlert(incoming);
+                Checks.Assert(local.Requests==calls && incoming.Yes("organize"),"automatic project model disabled by default");
+                await db.Call("checked",new{id=routed.S("id")});
+                model.AutoRoute=true;model.Save();ReadModel();
+                replying=local.Serve();
+                await RouteAlert(incoming);
+                if(!replying.IsCompleted)throw new Exception("automatic project provider not contacted");
+                await replying;
+                var routedRow=await db.Call("detail",new{id=routed.S("id")});
+                Checks.Assert(local.Sent.Contains("project") && local.Sent.Contains("拍摄素材时") && !local.Sent.Contains(Bundle.Home)
+                    && !incoming.Yes("organize") && routedRow.Yes("modelAssisted") && routedRow.S("scope")=="private" &&
+                    routedRow.S("status")=="pending","opted-in automatic project model gets only selected text and cannot approve");
                 model.Multi=true;model.Save();ReadModel();await ResetSemantic();
                 var lines=new[]{"首页只留一个保存按钮，其余操作收进更多。","导出弹窗只保留主要操作，高级选项折叠起来。","设置页面把低频选项藏起来，只露出最常用的操作。"};
                 foreach(var text in lines){
@@ -150,6 +168,8 @@ namespace Coclon {
                 var rankJob=await db.Call("semanticJob",new{since=model.Since,local=true});
                 var notice=await db.Call("semanticHold",new{id=rankJob.S("id"),indices=new[]{0,1,2}});
                 Checks.Assert(notice.Yes("organize") && notice.Yes("multi") && local.Requests==previousCount,"ranked notification before any model call");
+                await RouteAlert(notice);
+                Checks.Assert(local.Requests==previousCount && notice.Yes("organize"),"automatic project mode cannot send multi-turn evidence");
                 var prompt=new Reminder(notice,"偏好",()=>Task.CompletedTask,()=>Task.CompletedTask,()=>Task.CompletedTask,false);
                 prompt.Show();await Checks.Shot(prompt,"rank-alert");prompt.Close();
                 await OrganizeRequested(notice);

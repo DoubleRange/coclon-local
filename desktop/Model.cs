@@ -26,7 +26,7 @@ namespace Coclon {
         public readonly string Address,Model;
         public readonly Uri Endpoint;
         public readonly long Since;
-        public bool Multi;
+        public bool Multi,AutoRoute;
         public string Host {get{return Endpoint.GetLeftPart(UriPartial.Authority);}}
         public bool HasSecret {get{return !String.IsNullOrEmpty(secret);}}
         public static bool Exists {get{return File.Exists(FileName);}}
@@ -57,11 +57,12 @@ namespace Coclon {
             var buffer=ProtectedData.Unprotect(File.ReadAllBytes(FileName),Purpose,DataProtectionScope.CurrentUser);
             try {
                 var data=(Map)Codec().DeserializeObject(Utf.GetString(buffer));
-                return new LocalModel(data.S("address"),data.S("model"),data.S("key"),data.N("since")){Multi=data.Yes("multi") && data.N("since")>0};
+                return new LocalModel(data.S("address"),data.S("model"),data.S("key"),data.N("since")){
+                    Multi=data.Yes("multi") && data.N("since")>0,AutoRoute=data.Yes("autoRoute") && data.N("since")>0};
             }finally{Array.Clear(buffer,0,buffer.Length);}
         }
         public void Save() {
-            var data=Utf.GetBytes(Codec().Serialize(new {address=Address,model=Model,key=secret,since=Since,multi=Multi && Since>0}));
+            var data=Utf.GetBytes(Codec().Serialize(new {address=Address,model=Model,key=secret,since=Since,multi=Multi && Since>0,autoRoute=AutoRoute && Since>0}));
             var temp=FileName+"."+Guid.NewGuid().ToString("N")+".tmp";
             try {
                 byte[] bytes=ProtectedData.Protect(data,Purpose,DataProtectionScope.CurrentUser);
@@ -100,20 +101,20 @@ namespace Coclon {
         }
         public Task<Map> Consider(object[] inputs,CancellationToken token) {
             if(inputs.Length<3 || inputs.Length>6)throw new InvalidOperationException("没有足够的输入依据。");
-            return Request(Codec().Serialize(inputs),token,false,true);
+            return Request(Codec().Serialize(inputs),token,true,true);
         }
         async Task<Map> Request(string text,CancellationToken token,bool autoProject,bool multi) {
             if(String.IsNullOrWhiteSpace(text)||text.Length>16000)throw new InvalidOperationException("请提供不超过 16000 字的正文。");
             var codec=Codec();
             bool responses=Endpoint.AbsolutePath.EndsWith("/responses",StringComparison.OrdinalIgnoreCase);
-            string instructions=Instructions+(autoProject?" 另返回 project 字符串。提取正文中明确提到的项目或课题名称。无法确定或涉及个人资料时填空字符串，不要编造名称或输出路径。":"");
-            if(multi)instructions=MultiInstructions;
+            string instructions=(multi?MultiInstructions:Instructions)+(autoProject?
+                " 整理建议时另返回 project 字符串。结合上下文判断这条资料服务于哪个项目或课题，取原文中的项目简称，去掉引号以及末尾的项目、课题。明确说以后、每次都要遵守的要求是偏好，提到项目也不等于单次决定。通用偏好、仅提到场景、项目不明确或涉及个人资料时 project 填空字符串，不要猜测或输出路径。":"");
             var payload=responses ? (object)new{model=Model,instructions=instructions,input=text,store=false}
                 : (object)new{model=Model,messages=new[]{new{role="system",content=instructions},new{role="user",content=text}},stream=false};
             string json=codec.Serialize(payload);
             Map response;
             using(var handler=new HttpClientHandler{AllowAutoRedirect=false,UseCookies=false,UseDefaultCredentials=false,UseProxy=false})
-            using(var http=new HttpClient(handler){Timeout=TimeSpan.FromSeconds(multi?60:25),MaxResponseContentBufferSize=512*1024})
+            using(var http=new HttpClient(handler){Timeout=TimeSpan.FromSeconds(multi||autoProject?60:25),MaxResponseContentBufferSize=512*1024})
             using(var request=new HttpRequestMessage(HttpMethod.Post,Endpoint)) {
                 request.Content=new StringContent(json,Encoding.UTF8,"application/json");
                 if(HasSecret)request.Headers.Authorization=new AuthenticationHeaderValue("Bearer",secret);
@@ -143,7 +144,7 @@ namespace Coclon {
             var info=Parse(codec,output);
             if(multi) {
                 var filtered=new Map();
-                foreach(string field in new[]{"action","title","body","scene","subtype","topic","indices"})
+                foreach(string field in new[]{"action","title","body","scene","subtype","topic","indices","project"})
                     if(info.ContainsKey(field))filtered[field]=info[field];
                 return filtered;
             }
@@ -177,6 +178,15 @@ namespace Coclon {
             await db.Call("semanticMode",new{since=model!=null && model.Multi?model.Since:0});
         }
         Map readyGroup;
+        Task routingTask;
+        string routingId="";
+        async Task StopRouteForReview(string id) {
+            var pending=routingTask;
+            if(id!=routingId || pending==null || pending.IsCompleted)return;
+            // A late result must not invalidate the revision being reviewed.
+            DisableRunningModel();
+            await pending;
+        }
         string rankState="";
         async Task<Map> RankPoll(bool allow) {
             var service=model;
@@ -186,10 +196,29 @@ namespace Coclon {
             if(service!=model)return new Map();
             if(readyGroup.S("id")!=t.M("ready").S("id"))latestVersion=-1;
             readyGroup=t.M("ready");
+            if(allow && service!=null && service.AutoRoute && t.M("alert").Yes("autoRoute")) {
+                routingId=t.M("alert").S("id");
+                routingTask=RouteAlert(t.M("alert"));
+                await Task.WhenAny(routingTask,Task.Delay(160));
+            }
             return t;
         }
-        // The only caller for a real inference job is an explicit button.
-        async Task<string> OrganizeRequested(Map alert) {
+        // Only a single locally selected, project-eligible reminder can use
+        // this opt-in path. Multi-turn evidence always requires a click.
+        async Task RouteAlert(Map alert) {
+            if(model==null || !model.AutoRoute || !alert.Yes("autoRoute") || !alert.Yes("organize") ||
+                alert.Yes("multi") || alert.N("count")!=1 || background!=null)return;
+            var request=new Map(alert);
+            alert.Remove("organize");
+            alert["canSave"]=false;
+            try {
+                await OrganizeRequested(request,true);
+                var row=await db.Call("detail",new{id=alert.S("id")});
+                foreach(var k in new[]{"revision","kind","subtype","scenes"})alert[k]=row.Value(k);
+            }catch{ /* An owner edit or deletion can race the response. */ }
+            finally {latestVersion=-1;}
+        }
+        async Task<string> OrganizeRequested(Map alert,bool automatic=false) {
             var service=model;
             if(service==null || service.Since==0 || background!=null || exiting || !alert.Yes("organize") || alert.S("id")=="")return "";
             var cancel=new CancellationTokenSource();
@@ -199,8 +228,9 @@ namespace Coclon {
             string id=alert.S("id");
             Func<Task<string>> run=async ()=>{
                 try {
-                    job=await db.Call(multi?"semanticTake":"modelJob",new{since=service.Since,id});
+                    job=await db.Call(multi?"semanticTake":"modelJob",new{since=service.Since,id,automatic});
                     if(job.S("id")!=id || service!=model || cancel.IsCancellationRequested)return "";
+                    if(automatic && (multi || !service.AutoRoute || !job.Yes("autoProject")))return "";
                     if(multi)readyGroup=null;
                     var result=multi?await service.Consider(job.A("turns"),cancel.Token):
                         await service.Recognize(job.S("body"),cancel.Token,job.Yes("autoProject"));
@@ -258,15 +288,18 @@ namespace Coclon {
             Id(auto,"model-automatic","提醒时可用模型整理");
             var multi=new CheckBox{Content="多轮识别",IsEnabled=auto.IsChecked==true,IsChecked=model!=null && model.Multi};
             Id(multi,"model-multi","多轮识别");
-            auto.Checked+=delegate{multi.IsEnabled=true;};
-            auto.Unchecked+=delegate{multi.IsChecked=false;multi.IsEnabled=false;};
+            var route=new CheckBox{Content="后台自动判断项目",IsEnabled=auto.IsChecked==true,IsChecked=model!=null && model.AutoRoute};
+            Id(route,"model-route","后台自动判断项目");
+            auto.Checked+=delegate{multi.IsEnabled=route.IsEnabled=true;};
+            auto.Unchecked+=delegate{multi.IsChecked=route.IsChecked=false;multi.IsEnabled=route.IsEnabled=false;};
             var message=Hint(modelError==""?"兼容 OpenAI 格式。支持本机服务和完整接口地址。":modelError);
             var remove=Tiny("移除配置",null,"Trash2","danger");
             remove.Visibility=LocalModel.Exists?Visibility.Visible:Visibility.Collapsed;
             dialog.Add(Apart(Heading("自定义模型 API"),remove),
                 Space(Hint("默认仅在本机识别。配置后，可在「记一笔」中选择用模型识别。"),7),
                 Field("服务地址",address),Field("模型名称",name),Field(hasKey?"API 密钥（已保护，留空沿用）":"API 密钥（无需密钥可留空）",keyBorder),
-                Space(auto,18),Hint("本机先筛选，点击「整理并查看」才发送。"),
+                Space(auto,18),Hint("默认点「整理并查看」才发送。多轮原话始终需要点击。"),
+                Space(route,12,0,0,22),Space(Hint("自动发送本机筛中的单条建议正文，不附目录或项目清单。"),0,0,0,47),
                 Space(multi,13),Hint(rankState=="missing" || rankState=="error"?"请先安装或修复本机排序模型。未就绪时暂停多轮识别。":"本机筛选同一目录下近 30 分钟的 3 至 6 条新输入，可跨 Agent。"),Space(message,13));
             Func<LocalModel> values=()=>{
                 if(model!=null)return model.Changed(address.Text,name.Text,key.Password,auto.IsChecked==true);
@@ -293,9 +326,12 @@ namespace Coclon {
             var save=dialog.ActionButton("保存",async()=>{
                 var next=values();
                 next.Multi=multi.IsChecked==true && next.Since!=0;
+                next.AutoRoute=route.IsChecked==true && next.Since!=0;
                 string notice=next.Multi?"多轮整理会发送同一目录内选中的 3 条原话，可能来自不同 Agent。":"";
-                if(next.Since!=0 && (model==null || model.Since==0 || (next.Multi && !model.Multi) || model.Endpoint!=next.Endpoint || model.Model!=next.Model || key.Password!="") &&
-                   !Confirm(dialog,"点击「整理并查看」会把选中的输入发给 "+next.Host+"。"+notice+"本地过滤可能遗漏隐私，调用可能产生费用。","启用按需整理"))return;
+                string consent=next.AutoRoute?"今后，已接入的各项目中，本机选中提醒的单条偏好、审美或项目决定会自动发给 "+next.Host+" 判断项目，无需逐条点击。":
+                    "点击「整理并查看」会把选中的输入发给 "+next.Host+"。";
+                if(next.Since!=0 && (model==null || model.Since==0 || (next.Multi && !model.Multi) || (next.AutoRoute && !model.AutoRoute) || model.Endpoint!=next.Endpoint || model.Model!=next.Model || key.Password!="") &&
+                   !Confirm(dialog,consent+notice+"本地过滤可能遗漏隐私，调用可能产生费用。",next.AutoRoute?"启用后台判断":"启用按需整理"))return;
                 next.Save();DisableRunningModel();model=next;modelError="";await ResetSemantic();dialog.Done();
             });
             Id(save,"save-model");Id(test,"test-model");

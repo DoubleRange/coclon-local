@@ -16,7 +16,7 @@ def _deliver(ctx, kind, session_id, prompt=None):
                 or ctx.fork_origin() or ctx.turn_origin()):
             return
         session_dir = ctx.session_cwd()
-        if not session_dir or not Path(session_dir).is_absolute():
+        if not session_dir or str(session_dir).startswith(("\\\\", "//")) or not Path(session_dir).is_absolute():
             return
         # Re-read on every turn so removing the connector stops a live client too.
         source = Path(__file__).with_name("connection.json")
@@ -24,7 +24,7 @@ def _deliver(ctx, kind, session_id, prompt=None):
             return
         settings = json.loads(source.read_text(encoding="utf-8"))
         cwd = Path(session_dir).resolve(strict=True)
-        if not cwd.is_relative_to(Path(settings["folder"])):
+        if settings.get("allWorkspaces") is not True and not cwd.is_relative_to(Path(settings["folder"])):
             return
         data = {"hook_event_name": kind, "session_id": session_id, "cwd": str(cwd)}
         if kind == "UserPromptSubmit":

@@ -28,7 +28,25 @@ namespace Coclon {
             return link.Yes("automatic")?"自动归类":"限定项目";
         }
         string LinkInfo(Map link) {
+            if(link.Yes("eventsOnly"))return "全部本机项目  ·  仅提醒";
             return LinkScope(link)+(link.Yes("automatic")?"":" · "+ProjectName(link.S("projectId")))+"  ·  "+Rights(link);
+        }
+        static string ReminderStatus(Map link) {
+            if(!link.Yes("discovery"))return "仅工具  ·  未开启提醒";
+            return (link.Yes("allWorkspaces")?"全部项目":"指定目录")+"  ·  "+
+                (link.N("lastHook")>0?"最近输入  "+link.Time("lastHook"):"等待首次输入");
+        }
+        async Task EnableReminders(Map[] choices) {
+            var names=String.Join("、",choices.Select(c=>c.S("name")));
+            string remote=model!=null && model.AutoRoute?"\n\n后台判断项目已启用，筛中的单条建议会自动发给 "+model.Host+"。":"";
+            if(!Confirm(this,"为 "+names+" 开启跨项目提醒？\n\n这些客户端会把今后各本机项目的新输入交给可可龙在本机筛选。不回看历史，也不增加资料读取权限。可在管理中逐个关闭。"+remote,"开启全部提醒"))return;
+            var results=(await db.Call("enableReminders",new{confirm=true,ids=choices.Select(c=>c.S("id")).ToArray()})).Rows("results");
+            await Reload(true);
+            var failed=results.Where(c=>c.S("status")=="failed").Select(c=>c.S("name")+"  "+c.S("error")).ToArray();
+            if(failed.Length>0)Warn("以下客户端未开启提醒。\n"+String.Join("\n",failed),this);
+            if(results.Any(c=>c.S("status")!="failed"))
+                Say(results.Any(c=>c.S("client")=="codex" && c.S("status")!="failed")?
+                    "请重启客户端，并在 Codex 的 /hooks 中审核事件。":"请重启客户端，按提示允许输入事件。");
         }
         void DisplayLinks(Map[] clients) {
             var refresh=Go("重新检测",()=>Reload(),"muted","RefreshCw");
@@ -36,13 +54,21 @@ namespace Coclon {
             header.Children.Add(Apart(Heading("连接与项目",28),refresh));
             var links=state.Rows("links");
             var found=clients.Where(c=>c.S("status")!="missing").ToArray();
-            view.Children.Add(Space(Heading("本机 Agent",18),27,0,8));
+            var pending=found.Where(c=>!links.Any(l=>l.S("client")==c.S("id") && l.Yes("allWorkspaces") && l.Yes("installed"))).ToArray();
+            var title=Heading("本机 Agent",18);
+            if(pending.Length>0) {
+                var enable=Go("开启全部提醒",()=>EnableReminders(pending));
+                Id(enable,"enable-reminders");
+                view.Children.Add(Space(Row(title,Space(enable,0,0,0,16)),19,0,4));
+                view.Children.Add(Space(Hint("一次开启，跨项目自动归类。"),0,0,8));
+            } else view.Children.Add(Space(title,27,0,8));
             foreach(var link in links) {
+                bool paired=!link.Yes("discovery") && links.Any(l=>l.S("client")==link.S("client") && l.Yes("allWorkspaces"));
                 var lines=Col(One(link.S("name"),15,"ink",true),
-                    One(LinkInfo(link)+"  ·  "+(link.N("lastSeen")>0?link.Time("lastSeen"):link.N("lastHook")>0?link.Time("lastHook"):"等待接入"),13,"fade"));
+                    One(paired?"资料工具  ·  "+Rights(link):ReminderStatus(link),13,"fade"));
                 var manage=Go("管理",()=>ManageLink(link),"muted","ChevronRight");
                 Id(manage,"manage-"+link.S("id"));
-                view.Children.Add(ListLine(LabelIcon(lines,"Plug"),manage,13));
+                view.Children.Add(ListLine(LabelIcon(lines,link.Yes("eventsOnly")?"Bell":"Plug"),manage,13));
             }
             foreach(var c in found.Where(c=>!links.Any(l=>l.S("client")==c.S("id")))) {
                 string id=c.S("id");
@@ -96,11 +122,13 @@ namespace Coclon {
         async Task ManageLink(Map link) {
             var dialog=new Sheet(this,"管理连接",546,481);
             var id=link.S("id");
-            dialog.Add(Heading(link.S("name")),Space(Hint(LinkInfo(link)),3),
-                Line(17,12),Txt("最近接入",14,"ink",true),Space(Hint(link.N("lastSeen")>0?link.Time("lastSeen"):"尚未接入。请重启客户端并核对连接是否启用。"),4));
-            if(link.S("folder")!="")dialog.Add(Space(Txt("自动发现",14,"ink",true),13),
-                Space(Hint(link.N("lastHook")>0?"最近输入  "+link.Time("lastHook"):SetupHint(link.S("client"),true)),4),
-                Space(Txt("工作目录",14,"ink",true),13),Space(Hint(Bundle.Isolated?"临时工作目录":link.S("folder")),4));
+            dialog.Add(Heading(link.S("name")),Space(Hint(LinkInfo(link)),3),Line(17,12));
+            if(!link.Yes("eventsOnly"))dialog.Add(Txt("资料工具",14,"ink",true),
+                Space(Hint(link.N("lastSeen")>0?link.Time("lastSeen"):"尚未使用。请重启客户端并核对连接是否启用。"),4));
+            if(link.Yes("discovery"))dialog.Add(Space(Txt("自动发现",14,"ink",true),13),
+                Space(Hint(ReminderStatus(link)),4));
+            if(link.Yes("discovery") && link.N("lastHook")==0)dialog.Add(Space(Hint(SetupHint(link.S("client"),true)),4));
+            if(link.S("folder")!="")dialog.Add(Space(Hint(Bundle.Isolated?"临时工作目录":link.S("folder")),4));
             if(link.Yes("canRead") && link.Join("scenes")!="")dialog.Add(Space(Txt("跨项目场景",14,"ink",true),13),Hint(link.Join("scenes")));
             var detach=new CheckBox{Content="同时移除可可龙添加的配置",IsChecked=true,Visibility=link.Yes("installed")?Visibility.Visible:Visibility.Collapsed};
             dialog.Add(Space(detach,20),Space(Hint("撤销可阻止后续访问。已发送的内容无法收回。"),7));
@@ -124,7 +152,7 @@ namespace Coclon {
             switch(client) {
                 case "codex":return "重启 Codex，在 /hooks 中审核输入与结束事件。";
                 case "claude":return "重启 Claude Code，按提示确认连接和事件权限。";
-                case "cursor":return "重启 Cursor 并允许连接。仅在单个工作区目录中自动发现。";
+                case "cursor":return "重启 Cursor 并允许连接。多目录窗口仅支持跨项目单条提醒。";
                 case "hermes":return "将启用本机插件。重启 Hermes 后，在命令行中使用。";
                 default:return "请检查客户端授权和工作目录。";
             }
@@ -155,9 +183,9 @@ namespace Coclon {
             var name=Input("","留空使用客户端名称",80);
             var canRead=new CheckBox{Content="读取我明确共享给 Agent 的内容",IsChecked=true};
             var canPropose=new CheckBox{Content="提交待确认建议",IsChecked=true};
-            var hook=new CheckBox{Content="自动发现值得保留的内容"};
-            var note=Hint("仅处理指定文件夹下的新输入，不读取聊天历史。");
-            var folder=Input("","选择在 Agent 中工作的文件夹",1024);
+            var hook=new CheckBox{Content="跨项目发现值得保留的新输入"};
+            var note=Hint("");
+            var folder=Input("","留空覆盖所有本机项目，可选填限定目录",1024);
             folder.TextChanged+=delegate{win.Error.Visibility=Visibility.Collapsed;};
             var choose=Btn("选择",()=>{
                 using(var f=new Forms.FolderBrowserDialog{Description="选择允许处理新输入的工作目录",ShowNewFolderButton=false}){
@@ -167,7 +195,7 @@ namespace Coclon {
             var field=Space(Apart(folder,Space(choose,0,0,0,7)),7);
             var scenes=Input("","默认不共享其他项目的内容",860);
             var sceneField=SceneField(scenes,"允许跨项目读取的场景");
-            var extras=Col(Field("连接名称",name),sceneField);
+            var extras=Col(field,Field("连接名称",name),sceneField);
             Id(client,"client","客户端");Id(canRead,"link-read");Id(canPropose,"link-propose");Id(hook,"link-hook");
             Id(folder,"link-folder");Id(scenes,"link-scenes");
             Action changed=()=>{
@@ -176,7 +204,7 @@ namespace Coclon {
                 if(!enabled)hook.IsChecked=false;
                 field.Visibility=hook.IsChecked==true?Visibility.Visible:Visibility.Collapsed;
                 note.Text=KeyOf(client)=="other"?"这个客户端仅使用 MCP 工具。":
-                  KeyOf(client)=="cursor"?"选择工作区根目录。多目录窗口不自动发现。":"仅识别所选文件夹里的新输入，不读取聊天历史。";
+                  "仅在本机筛选，项目自动判断，不回看历史。";
                 sceneField.IsEnabled=canRead.IsChecked==true;
                 win.Height=Math.Min(SystemParameters.WorkArea.Height-40,hook.IsChecked==true?614:553);
             };
@@ -188,16 +216,16 @@ namespace Coclon {
             changed();
             win.Add(Heading("连接 Agent",24),Space(Apart(status,refresh),9),
                 Space(client,6),Space(Hint("每条建议自动归类，由你确认。"),7),
-                Space(canRead,24,0,9),canPropose,Line(14,10),hook,field,Space(note,5,0,0,26),
+                Space(canRead,24,0,9),canPropose,Line(14,10),hook,Space(note,5,0,0,26),
                 Fold("更多选项",extras));
             Map config=null;
             win.Cancel();
             var next=win.ActionButton("下一步",async()=>{
-                if(hook.IsChecked==true && String.IsNullOrWhiteSpace(folder.Text)){win.Fail("请先选择允许识别新输入的目录。");return;}
                 config=await db.Call("connect",new{
                     client=KeyOf(client),automatic=true,name=String.IsNullOrWhiteSpace(name.Text)?labels[KeyOf(client)]:name.Text.Trim(),
                     canRead=canRead.IsChecked==true,canPropose=canPropose.IsChecked==true,scenes=Tags(scenes.Text),
-                    folder=hook.IsChecked==true?folder.Text.Trim():""
+                    folder=hook.IsChecked==true?folder.Text.Trim():"",
+                    allWorkspaces=hook.IsChecked==true && String.IsNullOrWhiteSpace(folder.Text)
                 });
                 win.Done();
             });
@@ -224,14 +252,16 @@ namespace Coclon {
             var win=new Sheet(this,"接入 "+label,555,auto?(discovery?465:405):438);
             win.Add(Heading(win.Title),Space(Hint(info),5));
             if(auto) {
-                win.Add(Space(Txt(discovery?"仅在所选目录自动发现。其他目录也能使用已授权的工具。":"仅接入工具，不自动识别输入。",15,"ink"),23),
+                bool all=config.Yes("allWorkspaces");
+                win.Add(Space(Txt(all?"仅筛选今后的新输入，保存前由你确认。":discovery?"仅在所选目录自动发现。其他目录也能使用已授权的工具。":"仅接入工具，不自动识别输入。",15,"ink"),23),
                     Space(Hint(Bundle.Isolated?"临时体验只写入隔离目录，退出后清理。":SetupHint(client,discovery)),6));
+                if(discovery && model!=null && model.AutoRoute)win.Add(Space(Hint("已启用后台判断项目，筛中的单条建议会自动发给 "+model.Host+"。"),5));
                 if(client=="hermes" && !Bundle.Isolated) {
                     var profile=new DirectoryInfo(config.S("root"));
                     string name=profile.Parent!=null && profile.Parent.Name=="profiles"?profile.Name:"默认";
                     win.Add(Space(Hint("Hermes 配置档  ·  "+name),5));
                 }
-                if(discovery)win.Add(Space(Box(LabelIcon(Txt(Bundle.Isolated?"临时工作目录":config.S("folder"),14),"FolderOpen"),"soft",11),16,0,6));
+                if(discovery)win.Add(Space(Box(LabelIcon(Txt(all?"所有本机项目  ·  自动归类":Bundle.Isolated?"临时工作目录":config.S("folder"),14),all?"Bell":"FolderOpen"),"soft",11),16,0,6));
                 var changes=Col(Hint(Bundle.Isolated?"临时配置目录":config.S("root")));
                 foreach(var file in config.A("files"))
                     changes.Children.Add(Space(LabelIcon(Txt(Convert.ToString(file),13),"FileText"),6));

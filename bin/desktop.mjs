@@ -7,7 +7,7 @@ import { reminderEngine } from '../lib/ranking.mjs'
 import { configuration } from '../lib/connection-config.mjs'
 import { compare } from '../ui/compare.mjs'
 import { details,installClient,detachClient } from '../lib/clients.mjs'
-import { detectClients } from '../lib/detect.mjs'
+import { detectClients,enableReminders } from '../lib/detect.mjs'
 
 const home = process.argv[2]
 if (!home || !isAbsolute(home)) process.exit(2)
@@ -16,6 +16,7 @@ const ranking = reminderEngine(home,lib.owner)
 let pending
 function dispatch(op,args) {
   if(op==='detectClients')return {clients:detectClients(home)}
+  if(op==='enableReminders')return enableReminders(home,lib.owner,args)
   if (op==='compare') return compare(args.before,args.after)
   if (op==='cancelSetup') {pending=undefined;return {}}
   if (op==='installCodex'||op==='installClient') {
@@ -48,7 +49,7 @@ try {
         pending=undefined
         try {
           const client=args.client??'codex'
-          if(client==='other'&&value.folder)throw new Error()
+          if(client==='other'&&value.hookToken)throw new Error()
           const conf={...configuration(home,value,client),...details(home,client,value)}
           pending={...conf,hookToken:value.hookToken}
           value=conf

@@ -48,9 +48,12 @@ export function apply(ctx, {command, key}) {
     if (!messages.length || ctx.workingDirectory.host?.(session)) return
     const cwd = ctx.workingDirectory.get(session)
     const grant = credentials(key)
-    if (!isAbsolute(cwd) || !isAbsolute(grant.folder) || !/^[a-f0-9]{64}$/.test(grant.hookToken)) return
-    const path = relative(realpathSync.native(grant.folder), realpathSync.native(cwd))
-    if (isAbsolute(path) || path === '..' || path.startsWith('..' + sep)) return
+    if (!isAbsolute(cwd) || /^[\\/]{2}/.test(cwd) || !/^[a-f0-9]{64}$/.test(grant.hookToken)) return
+    if (grant.allWorkspaces !== true) {
+      if (!isAbsolute(grant.folder)) return
+      const path = relative(realpathSync.native(grant.folder), realpathSync.native(cwd))
+      if (isAbsolute(path) || path === '..' || path.startsWith('..' + sep)) return
+    }
     const scope = {cwd, session_id: session.header.id}
     // Ignore assistant output, tool results, synthetic context and attachments.
     for (const message of messages) {

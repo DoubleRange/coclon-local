@@ -2,7 +2,7 @@
 
 Keep your preferences, reference material and skills on Windows. An agent can suggest a change. You decide what to save, what to edit and which agents can read the result.
 
-**[Download for Windows x64](https://github.com/DoubleRange/coclon-local/releases/download/v1.5.0/coclon-local-1.5.0-windows-x64.zip)** · [Release and checksum](https://github.com/DoubleRange/coclon-local/releases/tag/v1.5.0) · [简体中文](README.md)
+**[Download for Windows x64](https://github.com/DoubleRange/coclon-local/releases/download/v1.6.0/coclon-local-1.6.0-windows-x64.zip)** · [Release and checksum](https://github.com/DoubleRange/coclon-local/releases/tag/v1.6.0) · [简体中文](README.md)
 
 The desktop interface is in Simplified Chinese. The offline rules focus on short Chinese prompts.
 
@@ -15,13 +15,13 @@ The desktop interface is in Simplified Chinese. The offline rules focus on short
 
 1. Extract the ZIP and launch `可可龙.exe`. The app requires Windows x64 and .NET Framework 4.8 or later. Node.js is bundled. The executable is unsigned.
 2. Select **连接 Agent**. The app checks for five supported clients. Click **连接** beside a detected client. Allow the first to propose and the second to read. Each connection can work across multiple projects.
-3. Optionally enable **自动发现值得保留的内容** and pick a working folder. Click **下一步** and **确认接入** to merge the configuration. Restart the client and review its permissions. Close the main window to leave the app in the tray.
+3. Select **开启全部提醒** and confirm the detected clients to enable reminders across local projects. This leaves existing MCP access unchanged. For a single client, enable **跨项目发现值得保留的新输入**. An optional folder limit is under **更多选项**. Restart the client and review its permissions. Close the main window to leave the app in the tray.
 4. Ask the first agent to use `coclon_propose`. Open **查看建议**, make any edits, review the suggested project, select **已授权 Agent** and check the list of readers and click **确认入库**. The default is **仅自己** (private).
 5. Ask the second agent to query the approved text with `coclon_recall`. Revoking access blocks future reads. It cannot retrieve copies already sent to an agent.
 
 ## Client support
 
-- **Codex, Claude Code, Cursor, Hermes Agent and DeepSeek Harness** have built-in setup, optional input events and removal. Review Codex events with `/hooks`. Cursor needs a single workspace root. Hermes uses the selected local profile. The DeepSeek Harness user overlay applies to all profiles.
+- **Codex, Claude Code, Cursor, Hermes Agent and DeepSeek Harness** have built-in setup, optional input events and removal. Review Codex events with `/hooks`. Multi-root Cursor windows support single-turn reminders with an all-project grant. Hermes uses the selected local profile. The DeepSeek Harness user overlay applies to all profiles.
 - Tests used real Windows CLIs with isolated profiles. The four new clients used synthetic local model responses. Tests covered approval, recall, undo and removal, including a Claude Code to DeepSeek Harness handoff. Codex tests cover tool and event discovery with separate event replay. [Test scope and versions](docs/client-tests.md)
 - **Other local stdio MCP clients** can use the generated command, arguments and environment. They must call a tool to submit a suggestion. See the [client-specific guide](docs/agents.md).
 
@@ -35,11 +35,11 @@ Open **技能** to see existing skills from supported local directories. Select 
 
 ## Privacy and development
 
-Local discovery, review, retrieval and sharing work offline. A separate model API can organize a suggestion when you click **整理并查看**. The notification itself does not call a cloud model. Personal information and reflections stay private through the agent interface.
+Local discovery, review, retrieval and sharing work offline. A separate model API can organize a suggestion when you click **整理并查看**. With separate consent, **后台自动判断项目** sends the text of eligible, individually selected preference, taste or project-decision reminders to that API for automatic project classification. It omits directory metadata and the project list. Approval remains manual. Personal information and reflections stay private through the agent interface.
 
 **Optional offline reminder ranking.** Close COCLON and run `./install-ranker.ps1` once from PowerShell 7.4+ with 64-bit Python 3.11 or 3.12. The installer downloads roughly 360 MB of model files and a private Python environment. Inference runs on the CPU. Without this component the app keeps single-turn rule notifications.
 
-**Multi-turn recognition (多轮识别)** requires the ranker and the two checkboxes in **设置 → 自定义模型 API**. Reconnect old clients to use the new runtime. COCLON compares 3–6 new user inputs from the last 30 minutes in the same working directory and project scope across authorized agents. Only clicking **整理并查看** sends the selected three messages to your configured organizer. Local filters can miss sensitive text. Your provider may store requests and charge for usage.
+**Multi-turn recognition (多轮识别)** requires the ranker and both **提醒时可用模型整理** and **多轮识别** under **设置 → 自定义模型 API**. Reconnect old clients to use the new runtime. COCLON compares 3–6 new user inputs from the last 30 minutes in the same working directory and project scope across authorized agents. Only clicking **整理并查看** sends the selected three messages to your configured organizer. Local filters can miss sensitive text. Your provider may store requests and charge for usage.
 
 The model can propose a recurring preference or aesthetic choice. Review the [suggestion](docs/images/semantic-review.png) and its [local source quotes](docs/images/semantic-evidence.png) before saving. Quotes stay out of agent recall. Skill import still requires separate owner confirmation.
 

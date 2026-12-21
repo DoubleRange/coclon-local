@@ -108,7 +108,6 @@ function Invoke-TrialHandoff {
     Invoke-TrialButton 'nav-links'
     Invoke-TrialButton 'new-link'
     Switch-TrialCheckbox 'link-hook'
-    Set-TrialText 'link-folder' $FolderPath
     Invoke-TrialButton 'grant'
     Invoke-TrialButton 'install-client'
     $config=Join-Path $FolderPath 'Library\test-client\config.toml'

@@ -37,6 +37,29 @@ function setup(t,enabled=true){
   return {dir,other,db,owner,a,b,step,mode,emit,feed,claim,apply,since}
 }
 
+test('multi-turn project name comes from selected evidence',t=>{
+  const {owner,emit,claim,apply,step}=setup(t)
+  const dest=owner('project',{name:'青柠工具'}).id
+  const unrelated=owner('project',{name:'山谷工具'}).id
+  texts.forEach(text=>emit('青柠工具，'+text))
+  step()
+  const job=claim()
+  const saved=apply(job,{...result,project:'青柠工具'})
+  const row=owner('detail',saved)
+  assert.equal(row.projectId,dest)
+  assert.equal(row.projectReason,'model')
+  assert.equal(row.scope,'private')
+  assert.notEqual(row.projectId,unrelated)
+})
+
+test('multi-turn organizer cannot route a suggestion to an unrelated invented project',t=>{
+  const {owner,feed,claim,apply}=setup(t)
+  const unrelated=owner('project',{name:'山谷工具'}).id
+  feed()
+  const row=owner('detail',apply(claim(),{...result,project:'山谷工具'}))
+  assert.notEqual(row.projectId,unrelated)
+})
+
 test('off by default, no retroactive sampling, no replies or temporary turns',t=>{
   const {feed,claim,mode,owner,dir,emit,step}=setup(t,false)
   feed()
