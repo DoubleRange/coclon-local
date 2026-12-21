@@ -34,9 +34,12 @@ namespace Coclon {
             view.Children.Add(ListLine(Txt("免打扰时段"),setQuiet,6));
             view.Children.Add(Space(Heading("识别",19),20,0,11));
             view.Children.Add(Line(0,0));
-            var api=Go(model==null?"仅本机":Flat(model.Model,26)+(model.Multi?" · 多轮识别":model.Since>0?" · 后台已启用":" · 手动使用"),ModelSettings,"muted","ChevronRight");
+            var api=Go(model==null?"仅本机":Flat(model.Model,26)+(model.Multi?" · 多轮识别":model.Since>0?" · 按需整理":" · 手动使用"),ModelSettings,"muted","ChevronRight");
             Id(api,"configure-model","自定义模型 API");
             view.Children.Add(ListLine(Txt("自定义模型 API"),api));
+            if(rankState=="ready")view.Children.Add(Hint("已启用本机提醒排序。"));
+            if(rankState=="error" || (rankState=="missing" && model!=null && model.Multi))
+                view.Children.Add(Hint("本机排序模型不可用。仅提醒明确表达的内容，多轮识别已暂停。"));
             var discover=new CheckBox{IsChecked=Settings.Yes("skillDiscovery"),VerticalAlignment=VerticalAlignment.Center};
             Id(discover,"discover-skills","发现本机技能");
             discover.Click+=async delegate{await Guard(async()=>{
@@ -55,7 +58,7 @@ namespace Coclon {
             var folder=Btn("打开文件夹",()=>OpenFolder(Bundle.Home),"muted","FolderOpen");
             view.Children.Add(ListLine(Txt("资料目录"),folder,7));
             var quit=Btn("退出可可龙",Quit,"muted");Id(quit,"quit");
-            var license=Tiny("可可龙  1.4.0",()=>OpenFolder(System.IO.Path.Combine(Bundle.Runtime,"vendor")),"Info");
+            var license=Tiny("可可龙  1.5.0",()=>OpenFolder(System.IO.Path.Combine(Bundle.Runtime,"vendor")),"Info");
             license.ToolTip="查看开源组件许可";
             view.Children.Add(Space(Apart(AtLeft(license),quit),20));
         }

@@ -39,7 +39,7 @@ try {
         'lib/client-setup.mjs','lib/clients.mjs','lib/detect.mjs','lib/routing.mjs','lib/json-setup.mjs','lib/dsh.mjs','lib/hermes.mjs',
         'integrations/hermes/__init__.py','integrations/dsh/observer.mjs',
         'vendor/yaml/index.cjs','vendor/yaml/LICENSE','vendor/jsonc-parser/index.cjs','vendor/jsonc-parser/LICENSE',
-        'lib/backup.mjs','vendor/smol-toml/index.cjs','vendor/smol-toml/LICENSE',
+        'lib/backup.mjs','lib/ranking.mjs','lib/rank.py','vendor/smol-toml/index.cjs','vendor/smol-toml/LICENSE',
         'vendor/diff/LICENSE','vendor/diff/index.mjs','ui/compare.mjs')) {
       $files[$path] = Join-Path $project $path
     }

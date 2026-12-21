@@ -34,7 +34,7 @@ function setup(t,enabled=true){
   function feed(){texts.forEach((s,i)=>emit(s,i===1?b:a));step()}
   const claim=()=>owner('semanticJob',{since})
   const apply=(job,answer=result)=>owner('semanticFinish',{id:job.id,result:answer})
-  return {dir,other,db,owner,a,b,step,mode,emit,feed,claim,apply}
+  return {dir,other,db,owner,a,b,step,mode,emit,feed,claim,apply,since}
 }
 
 test('off by default, no retroactive sampling, no replies or temporary turns',t=>{
@@ -158,6 +158,76 @@ test('a slow response is usable only for the unchanged window and is never sent 
   assert.equal(apply(job).applied,true)
   assert.equal(apply(job).applied,false)
   assert.equal(owner('list',{}).count,1)
+})
+
+test('a local notification discloses no quote and later accepts just one click',t=>{
+  const {feed,claim,step,owner,apply,since,emit}=setup(t)
+  emit('把会议时间改成明天下午。')
+  feed()
+  const job=claim()
+  owner('semanticHold',{id:job.id,indices:[1,2,3]})
+  const notice=owner('tick',{allowAlert:true})
+  assert.equal(notice.alert.multi,true)
+  assert.equal(notice.alert.turnCount,3)
+  assert.ok(!JSON.stringify(notice).includes('保存按钮'))
+  assert.equal(owner('list',{}).count,0)
+  step(92000)
+  const later=owner('tick',{allowAlert:true})
+  assert.equal(later.alert,undefined)
+  assert.equal(later.ready.id,job.id)
+  assert.deepEqual(owner('semanticTake',{id:job.id,since:1}),{})
+  const selected=owner('semanticTake',{id:job.id,since})
+  assert.deepEqual(selected.turns,texts)
+  assert.deepEqual(owner('semanticTake',{id:job.id,since}),{})
+  assert.ok(apply(selected).applied)
+  assert.equal(owner('tick',{allowAlert:true}).alert,undefined)
+  assert.equal(owner('list',{status:'pending'}).count,1)
+})
+
+test('a deferred batch rechecks expiry, revocation, changed mind and settings before disclosure',t=>{
+  const {feed,claim,step,owner,b,mode,emit,since}=setup(t)
+  for(const change of [()=>step(1801000),()=>emit('算了，别按之前的处理。'),()=>mode(false),()=>owner('revoke',{id:b.id})]){
+    mode(false);mode(true);feed()
+    const job=claim()
+    assert.ok(owner('semanticHold',{id:job.id,indices:[0,1,2]}).multi)
+    change()
+    assert.deepEqual(owner('semanticTake',{id:job.id,since}),{})
+    assert.equal(owner('tick',{allowAlert:true}).ready,undefined)
+  }
+})
+
+test('a failed request may be retried explicitly without another popup',t=>{
+  const {feed,claim,step,owner,since}=setup(t)
+  feed()
+  const {id}=claim()
+  owner('semanticHold',{id,indices:[0,1,2]})
+  owner('tick',{allowAlert:true})
+  owner('semanticTake',{id,since})
+  owner('semanticFinish',{id,retry:true})
+  step(65000)
+  const state=owner('tick',{allowAlert:true})
+  assert.equal(state.ready.id,id)
+  assert.ok(!state.alert)
+  assert.deepEqual(owner('semanticTake',{id,since}).turns,texts)
+})
+
+test('low-ranked local proposals stay private in the inbox without an alert',t=>{
+  const {emit,owner,step,since}=setup(t)
+  const low=emit('我喜欢这种，具体的等我再想想。')
+  step(2000)
+  const ranked=(ranks)=>owner('tick',{allowAlert:true,ranked:true,ranks,since})
+  assert.equal(ranked([]).alert,undefined)
+  assert.equal(ranked([{id:low.id,priority:0}]).alert,undefined)
+  assert.equal(owner('detail',low).status,'pending')
+  const high=emit('我喜欢视频剪辑使用自然的现场声。')
+  step(2000)
+  const notice=ranked([{id:high.id,priority:88}]).alert
+  assert.equal(notice.id,high.id)
+  assert.equal(notice.organize,true)
+  assert.equal(notice.preview,'')
+  const job=owner('modelJob',{id:high.id,since})
+  assert.equal(job.id,high.id)
+  assert.deepEqual(owner('modelJob',{id:high.id,since}),{})
 })
 
 test('only ordinary user utterances, no quote invention, private traits or forced sharing',()=>{

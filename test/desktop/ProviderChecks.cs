@@ -104,18 +104,21 @@ namespace Coclon {
                 string earlier="今后纪录片转场先减少配乐。";
                 await Fire(link,"UserPromptSubmit",earlier);
                 int before=local.Requests;
-                TryOrganize();
+                await RankPoll(false);
                 Checks.Assert(background==null && local.Requests==before,"manual mode makes no auto call");
                 model=model.Changed(local.Address,"mock/model","",true);
                 model.Save();
                 await Fire(link,"UserPromptSubmit","我今天才意识到，重要的是珍惜身边的人。");
-                TryOrganize();
+                await RankPoll(false);
                 await Checks.Until(()=>background==null,"private recognition queue");
                 Checks.Assert(local.Requests==before,"past inputs and personal material stay local");
                 string fresh="以后生活短片要保留合适的转场。";
                 await Fire(link,"UserPromptSubmit",fresh);
                 replying=local.Serve();
-                TryOrganize();
+                await RankPoll(false);
+                Checks.Assert(local.Requests==before,"no model request before owner action");
+                var supplied=(await db.Call("list",new{query=fresh})).Rows("items").Single();
+                await OrganizeRequested(supplied);
                 await Checks.Until(()=>background==null,"model queue did not finish");
                 if(!replying.IsCompleted)throw new Exception("provider did not receive a request");
                 await replying;
@@ -128,7 +131,7 @@ namespace Coclon {
                 var badText="我更喜欢把静音片段留在短片片尾。";
                 await Fire(link,"UserPromptSubmit",badText);
                 replying=local.Serve(500);
-                TryOrganize();
+                await OrganizeRequested((await db.Call("list",new{query=badText})).Rows("items").Single());
                 await Checks.Until(()=>background==null,"fallback");
                 if(!replying.IsCompleted)throw new Exception("unexpected missing fallback request");
                 await replying;
@@ -143,7 +146,13 @@ namespace Coclon {
                 }
                 await Task.Delay(950);
                 replying=local.Serve(semantic:true);
-                TryOrganize();
+                int previousCount=local.Requests;
+                var rankJob=await db.Call("semanticJob",new{since=model.Since,local=true});
+                var notice=await db.Call("semanticHold",new{id=rankJob.S("id"),indices=new[]{0,1,2}});
+                Checks.Assert(notice.Yes("organize") && notice.Yes("multi") && local.Requests==previousCount,"ranked notification before any model call");
+                var prompt=new Reminder(notice,"偏好",()=>Task.CompletedTask,()=>Task.CompletedTask,()=>Task.CompletedTask,false);
+                prompt.Show();await Checks.Shot(prompt,"rank-alert");prompt.Close();
+                await OrganizeRequested(notice);
                 await Checks.Until(()=>background==null,"multi-turn response");
                 if(!replying.IsCompleted)throw new Exception("missing multi-turn request");
                 await replying;

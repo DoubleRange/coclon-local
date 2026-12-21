@@ -173,40 +173,78 @@ namespace Coclon {
             if(background!=null)background.Cancel();
         }
         async Task ResetSemantic(){
+            readyGroup=null;
             await db.Call("semanticMode",new{since=model!=null && model.Multi?model.Since:0});
         }
-        async void TryOrganize() {
+        Map readyGroup;
+        string rankState="";
+        async Task<Map> RankPoll(bool allow) {
             var service=model;
-            if(service==null || service.Since==0 || background!=null || exiting)return;
+            var t=await db.Call("rankTick",new{allowAlert=allow && background==null,
+                since=service==null?0:service.Since,multi=service!=null && service.Multi});
+            rankState=t.S("ranker");
+            if(service!=model)return new Map();
+            if(readyGroup.S("id")!=t.M("ready").S("id"))latestVersion=-1;
+            readyGroup=t.M("ready");
+            return t;
+        }
+        // The only caller for a real inference job is an explicit button.
+        async Task<string> OrganizeRequested(Map alert) {
+            var service=model;
+            if(service==null || service.Since==0 || background!=null || exiting || !alert.Yes("organize") || alert.S("id")=="")return "";
             var cancel=new CancellationTokenSource();
             background=cancel;
             Map job=null;
-            bool multi=false;
-            try {
-                job=await db.Call("modelJob",new{since=service.Since});
-                if(service.Multi && job.S("id")=="" && model==service && !cancel.IsCancellationRequested) {
-                    multi=true;
-                    job=await db.Call("semanticJob",new{since=service.Since});
-                }
-                if(job.S("id")!="" && model==service && !exiting && !cancel.IsCancellationRequested) {
+            bool multi=alert.Yes("multi");
+            string id=alert.S("id");
+            Func<Task<string>> run=async ()=>{
+                try {
+                    job=await db.Call(multi?"semanticTake":"modelJob",new{since=service.Since,id});
+                    if(job.S("id")!=id || service!=model || cancel.IsCancellationRequested)return "";
+                    if(multi)readyGroup=null;
                     var result=multi?await service.Consider(job.A("turns"),cancel.Token):
                         await service.Recognize(job.S("body"),cancel.Token,job.Yes("autoProject"));
-                    if(model==service && !exiting && !cancel.IsCancellationRequested) {
-                        var ok=await db.Call(multi?"semanticFinish":"modelApply",new{id=job.S("id"),revision=job.N("revision"),result});
-                        modelError="";
-                        if(ok.Yes("applied"))latestVersion=-1;
-                        if(multi || ok.Yes("applied"))job=null;
+                    if(model!=service || exiting || cancel.IsCancellationRequested)return "";
+                    var ok=await db.Call(multi?"semanticFinish":"modelApply",new{id,revision=job.N("revision"),result,requested=true});
+                    modelError="";
+                    latestVersion=-1;
+                    if(multi || ok.Yes("applied"))job=null;
+                    return !ok.Yes("applied")?"":multi?ok.S("id"):id;
+                }catch{
+                    if(model==service && !cancel.IsCancellationRequested) {
+                        modelError=multi?"整理未完成。有效期内可在待确认中重试。":"模型请求未完成，已保留本机建议。";
+                        if(!multi)return id;
                     }
+                    return "";
                 }
-            }catch{
-                if(model==service && !cancel.IsCancellationRequested) modelError="上次模型请求未完成，已保留本机识别结果。";
+            };
+            try {
+                string result=await run();
+                if(!exiting && job.S("id")==id) {
+                    try {await db.Call(multi?"semanticFinish":"modelFinish",new{id,revision=job.N("revision"),retry=true});} catch {}
+                }
+                return result;
+            } finally {
+                cancel.Dispose();background=null;
             }
-            // Release the local reminder immediately on provider failure or cancellation.
-            if(!exiting && job!=null && job.S("id")!="") {
-                try {await db.Call(multi?"semanticFinish":"modelFinish",new{id=job.S("id"),revision=job.N("revision")});}
-                catch { /* The local deadline also survives a process restart. */ }
+        }
+        async Task OrganizeAndOpen(Map alert) {
+            if(background!=null||exiting)return;
+            var service=model;
+            Action<string> status=msg=>{
+                if(IsVisible && IsActive)Say(msg);
+                else Receipt(msg,"查看",async()=>{BringBack();await ShowPage("pending");});
+            };
+            status("正在整理，完成后请你确认…");
+            string id=await OrganizeRequested(alert);
+            if(exiting || service!=model)return;
+            if(popup!=null)popup.Close();
+            if(id==""){
+                status(modelError!=""?modelError:"没有需要新增的建议。");
+                return;
             }
-            cancel.Dispose();background=null;
+            if(IsEnabled && OwnedWindows.Count==0)await OpenRecord(id);
+            else status("整理完成，请到待确认中查看。");
         }
         async Task ModelSettings() {
             var dialog=new Sheet(this,"自定义模型 API",553,681);
@@ -216,8 +254,8 @@ namespace Coclon {
             var keyBorder=Box(key,"paper",1,7,"edge");
             bool hasKey=model!=null && model.HasSecret;
             Id(address,"model-url");Id(name,"model-name");Id(key,"model-key","API 密钥");
-            var auto=new CheckBox{Content="后台也用此模型整理新建议",IsChecked=model!=null && model.Since>0};
-            Id(auto,"model-automatic","后台也用此模型整理新建议");
+            var auto=new CheckBox{Content="提醒时可用模型整理",IsChecked=model!=null && model.Since>0};
+            Id(auto,"model-automatic","提醒时可用模型整理");
             var multi=new CheckBox{Content="多轮识别",IsEnabled=auto.IsChecked==true,IsChecked=model!=null && model.Multi};
             Id(multi,"model-multi","多轮识别");
             auto.Checked+=delegate{multi.IsEnabled=true;};
@@ -228,14 +266,14 @@ namespace Coclon {
             dialog.Add(Apart(Heading("自定义模型 API"),remove),
                 Space(Hint("默认仅在本机识别。配置后，可在「记一笔」中选择用模型识别。"),7),
                 Field("服务地址",address),Field("模型名称",name),Field(hasKey?"API 密钥（已保护，留空沿用）":"API 密钥（无需密钥可留空）",keyBorder),
-                Space(auto,18),Hint("自动发送已筛选的新建议。调用可能产生费用。"),
-                Space(multi,13),Hint("额外发送同一目录下近 30 分钟的 3 至 6 条新输入，可跨 Agent。只提议偏好与审美。"),Space(message,13));
+                Space(auto,18),Hint("本机先筛选，点击「整理并查看」才发送。"),
+                Space(multi,13),Hint(rankState=="missing" || rankState=="error"?"请先安装或修复本机排序模型。未就绪时暂停多轮识别。":"本机筛选同一目录下近 30 分钟的 3 至 6 条新输入，可跨 Agent。"),Space(message,13));
             Func<LocalModel> values=()=>{
                 if(model!=null)return model.Changed(address.Text,name.Text,key.Password,auto.IsChecked==true);
                 return new LocalModel(address.Text,name.Text,key.Password,auto.IsChecked==true?DateTimeOffset.UtcNow.ToUnixTimeMilliseconds():0);
             };
             remove.Click+=async delegate{
-                if(!Confirm(dialog,"从此电脑移除服务地址和密钥，并停止后台模型请求。已保存的记录会保留。","移除模型配置"))return;
+                if(!Confirm(dialog,"从此电脑移除服务地址和密钥，并停止正在进行的请求。已保存的记录会保留。","移除模型配置"))return;
                 try{LocalModel.Clear();DisableRunningModel();model=null;modelError="";await ResetSemantic();dialog.Done();}
                 catch(Exception ex){dialog.Fail(Entry.FailText(ex));}
             };
@@ -255,9 +293,9 @@ namespace Coclon {
             var save=dialog.ActionButton("保存",async()=>{
                 var next=values();
                 next.Multi=multi.IsChecked==true && next.Since!=0;
-                string notice=next.Multi?"多轮识别还会发送授权目录中最近 30 分钟内的 3 至 6 条新输入，包括未单独识别为建议的内容。同一目录内可跨 Agent 分析。":"";
+                string notice=next.Multi?"多轮整理会发送同一目录内选中的 3 条原话，可能来自不同 Agent。":"";
                 if(next.Since!=0 && (model==null || model.Since==0 || (next.Multi && !model.Multi) || model.Endpoint!=next.Endpoint || model.Model!=next.Model || key.Password!="") &&
-                   !Confirm(dialog,"符合条件的输入会自动发送给 "+next.Host+"。"+notice+"本地过滤可能遗漏隐私，调用可能产生费用。","启用后台模型"))return;
+                   !Confirm(dialog,"点击「整理并查看」会把选中的输入发给 "+next.Host+"。"+notice+"本地过滤可能遗漏隐私，调用可能产生费用。","启用按需整理"))return;
                 next.Save();DisableRunningModel();model=next;modelError="";await ResetSemantic();dialog.Done();
             });
             Id(save,"save-model");Id(test,"test-model");

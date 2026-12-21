@@ -3,6 +3,7 @@ import { createInterface } from 'node:readline'
 import { once } from 'node:events'
 import { isAbsolute } from 'node:path'
 import { createLibrary } from '../lib/library.mjs'
+import { reminderEngine } from '../lib/ranking.mjs'
 import { configuration } from '../lib/connection-config.mjs'
 import { compare } from '../ui/compare.mjs'
 import { details,installClient,detachClient } from '../lib/clients.mjs'
@@ -11,6 +12,7 @@ import { detectClients } from '../lib/detect.mjs'
 const home = process.argv[2]
 if (!home || !isAbsolute(home)) process.exit(2)
 const lib = createLibrary(home)
+const ranking = reminderEngine(home,lib.owner)
 let pending
 function dispatch(op,args) {
   if(op==='detectClients')return {clients:detectClients(home)}
@@ -41,7 +43,7 @@ try {
     let reply
     try {
       const {op,args} = JSON.parse(line)
-      let value = dispatch(op,args||{})
+      let value = op==='rankTick'?await ranking.poll(args||{}):dispatch(op,args||{})
       if (op==='connect') {
         pending=undefined
         try {
@@ -60,5 +62,6 @@ try {
     if (!process.stdout.write(JSON.stringify(reply)+'\n')) await once(process.stdout,'drain')
   }
 } finally {
+  ranking.stop()
   try{lib.owner('semanticMode',{since:0})}finally{lib.close()}
 }

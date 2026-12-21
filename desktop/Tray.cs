@@ -45,10 +45,12 @@ namespace Coclon {
                 m.S("kind")=="skill"?"要把这个方法保存为技能吗？":m.S("subtype")=="character"?"有一条关于自己的新认识":
                 m.S("subtype")=="taste"?"要记住这个审美偏好吗？":"有一条"+type+"建议待确认";
             bool local=m.Yes("localSkills");
+            if(m.Yes("multi"))title="有个习惯值得记住吗？";
             if(local)title="发现 "+total+" 项本机技能";
             var question=Heading(title,20);
             string preview=total>1?"已合并同一时段的建议，方便你一起核对。":
                 m.S("preview")!=""?m.S("preview"):"为保护隐私，正文已隐藏。点击查看后再决定。";
+            if(m.Yes("organize"))preview=(m.Yes("multi")?"3 条相关输入":"1 条新输入")+"，点击整理才会发给模型。";
             if(local)preview="确认后才会加入技能库。";
             var body=Txt(Flat(preview,112),14.5,"ink");
             if(preview.Length>=22 && preview.Length<30)body.MaxWidth=282;
@@ -64,7 +66,7 @@ namespace Coclon {
                     actions.Children.Add(Space(Go("仅自己保存",async()=>{Close();await collect();},"main"),0,0,0,8));
                 } else {
                     secondary=Btn("稍后",Close,"plain");
-                    string action=local?"查看技能":"查看建议";
+                    string action=local?"查看技能":m.Yes("organize")?"整理并查看":"查看建议";
                     var review=Go(action,async()=>{Close();await open();},"main");
                     Id(review,local?"view-skills":"review-alert",action);
                     actions.Children.Add(review);
@@ -177,14 +179,8 @@ namespace Coclon {
             ticking=true;
             try {
                 bool allow=popup==null && DesktopAvailable() && OwnedWindows.Count==0;
-                bool organize=model!=null && model.Since>0 && background==null;
-                var t=await db.Call("tick",new{allowAlert=allow && !organize});
-                if(exiting)return;
-                if(organize && (t.N("pending")>0 || model.Multi)) {
-                    TryOrganize();
-                    if(allow)t=await db.Call("tick",new{allowAlert=true});
-                    if(exiting)return;
-                }
+                var t=await RankPoll(allow);
+                if(exiting || t.Count==0)return;
                 // If Stop arrived between ticks, wake just after its deadline.
                 // A fast one-off wake must not turn into a busy poll.
                 long due=t.N("nextDue");
@@ -230,6 +226,7 @@ namespace Coclon {
             popup=new Reminder(m,m.Yes("localSkills")?"技能":Subtype(m.S("kind"),m.S("subtype")),async()=>{
                 if(!IsEnabled || OwnedWindows.Count!=0){BringBack();return;}
                 if(m.Yes("localSkills")){BringBack();await ShowPage("skill");return;}
+                if(m.Yes("organize")) {await FromAlert(()=>OrganizeAndOpen(m));return;}
                 if(m.N("count")==1) {
                     if(WindowState==WindowState.Minimized)Hide();
                     await FromAlert(()=>OpenRecord(m.S("id")));

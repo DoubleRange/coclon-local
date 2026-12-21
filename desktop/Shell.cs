@@ -277,6 +277,14 @@ namespace Coclon {
             }
             if(reset)scroll.ScrollToTop();
             view.Children.Clear();
+            if(page=="pending" && readyGroup!=null && offset==0 && scene=="" && project=="" && category=="" && query==""){
+                var suggestion=readyGroup;
+                var button=Go("整理并查看",()=>OrganizeAndOpen(suggestion),"main");
+                Id(button,"organize-group","整理并查看");
+                view.Children.Add(Space(Apart(Col(Txt("有个习惯值得记住吗？"),Hint("3 条相关输入，点击整理才会发给模型。线索最多保留 30 分钟。")),button),17,0,17));
+                if(result.N("count")==0)return;
+                view.Children.Add(Line(0,0));
+            }
             if(detected!=null) {
                 ShowDiscovered(detected,result.N("count")>0);
                 if(result.N("count")==0 && (query!="" || detected.Rows("skills").Length>0))return;
@@ -372,7 +380,8 @@ namespace Coclon {
             var controls=Row();
             if(pending) {
                 controls.Children.Add(Go("忽略",()=>Decision(item,"reject"),"muted"));
-                controls.Children.Add(Space(Go("查看建议",()=>OpenRecord(id),"main","ChevronRight"),0,0,0,6));
+                bool canOrganize=item.Yes("organize") && model!=null && model.Since>0 && item.N("updatedAt")>model.Since;
+                controls.Children.Add(Space(Go(canOrganize?"整理并查看":"查看建议",()=>canOrganize?OrganizeAndOpen(item):OpenRecord(id),"main","ChevronRight"),0,0,0,6));
             }else if(status=="archived") {
                 controls.Children.Add(Go("永久删除",()=>Decision(item,"delete"),"muted"));
                 controls.Children.Add(Go("恢复",()=>Decision(item,"restore"),"outline","RotateCcw"));
