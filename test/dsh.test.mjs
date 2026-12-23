@@ -110,7 +110,9 @@ test('DSH captures only plain live local user input and never blocks the next ag
   const user = {role:'user', source:{kind:'user'}, content}
   const send = async messages => {
     let calls = 0
-    const result = await events['agent/pre-step']({agent,messages}, async () => ++calls)
+    const queued = events['agent/pre-step']({agent,messages}, async () => ++calls)
+    assert.equal(calls,1,'Agent continues immediately, before background I/O')
+    const result=await queued
     assert.equal(result,1)
     assert.equal(calls,1)
     await events['agent/turn-stopping']({agent})
@@ -124,6 +126,7 @@ test('DSH captures only plain live local user input and never blocks the next ag
   assert.ok(!owner('state').links[0].lastHook)
   host = undefined
   await send([user])
+  for(let i=0;i<120 && !owner('list',{status:'pending'}).count;i++)await new Promise(r=>setTimeout(r,25))
   assert.equal(owner('list',{status:'pending'}).count,1)
   detachDsh(root,receipt)
   assert.ok(!existsSync(path))

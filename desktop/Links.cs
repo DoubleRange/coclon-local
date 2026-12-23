@@ -33,17 +33,22 @@ namespace Coclon {
         }
         static string ReminderStatus(Map link) {
             if(!link.Yes("discovery"))return "仅工具  ·  未开启提醒";
+            if(link.Yes("updateReminder"))return "提醒仍在使用旧版";
+            if(link.S("client")=="codex" && link.N("lastHook")==0)
+                return "尚未收到输入  ·  请在 Codex 终端用 /hooks 核对授权";
             return (link.Yes("allWorkspaces")?"全部项目":"指定目录")+"  ·  "+
                 (link.N("lastHook")>0?"最近输入  "+link.Time("lastHook"):"等待首次输入");
         }
-        async Task EnableReminders(Map[] choices) {
+        async Task EnableReminders(Map[] choices,bool update=false) {
             var names=String.Join("、",choices.Select(c=>c.S("name")));
             string remote=model!=null && model.AutoRoute?"\n\n后台判断项目已启用，筛中的单条建议会自动发给 "+model.Host+"。":"";
-            if(!Confirm(this,"为 "+names+" 开启跨项目提醒？\n\n这些客户端会把今后各本机项目的新输入交给可可龙在本机筛选。不回看历史，也不增加资料读取权限。可在管理中逐个关闭。"+remote,"开启全部提醒"))return;
-            var results=(await db.Call("enableReminders",new{confirm=true,ids=choices.Select(c=>c.S("id")).ToArray()})).Rows("results");
+            var prompt=update?"更新以下提醒？\n\n"+names+"\n\n只更新已开启的提醒程序，权限和范围保持不变。请重启客户端，并按提示重新审核命令。":
+                "为 "+names+" 开启跨项目提醒？\n\n今后各本机项目的新输入会交给可可龙在本机筛选。只在桌面提醒，不回看历史，不给 Agent 添加工具或读取权限。";
+            if(!Confirm(this,prompt+remote,update?"更新提醒":choices.Length==1?"开启提醒":"开启全部提醒"))return;
+            var results=(await db.Call(update?"updateReminders":"enableReminders",new{confirm=true,ids=choices.Select(c=>c.S("id")).ToArray()})).Rows("results");
             await Reload(true);
             var failed=results.Where(c=>c.S("status")=="failed").Select(c=>c.S("name")+"  "+c.S("error")).ToArray();
-            if(failed.Length>0)Warn("以下客户端未开启提醒。\n"+String.Join("\n",failed),this);
+            if(failed.Length>0)Warn((update?"以下提醒未更新。\n":"以下客户端未开启提醒。\n")+String.Join("\n",failed),this);
             if(results.Any(c=>c.S("status")!="failed"))
                 Say(results.Any(c=>c.S("client")=="codex" && c.S("status")!="failed")?
                     "请重启客户端，并在 Codex 的 /hooks 中审核事件。":"请重启客户端，按提示允许输入事件。");
@@ -56,11 +61,21 @@ namespace Coclon {
             var found=clients.Where(c=>c.S("status")!="missing").ToArray();
             var pending=found.Where(c=>!links.Any(l=>l.S("client")==c.S("id") && l.Yes("allWorkspaces") && l.Yes("installed"))).ToArray();
             var title=Heading("本机 Agent",18);
-            if(pending.Length>0) {
-                var enable=Go("开启全部提醒",()=>EnableReminders(pending));
-                Id(enable,"enable-reminders");
-                view.Children.Add(Space(Row(title,Space(enable,0,0,0,16)),19,0,4));
-                view.Children.Add(Space(Hint("一次开启，跨项目自动归类。"),0,0,8));
+            var outdated=links.Where(l=>l.Yes("updateReminder")).ToArray();
+            if(outdated.Length>0 || pending.Length>0) {
+                var actions=Row(title);
+                if(outdated.Length>0) {
+                    var update=Go("更新提醒",()=>EnableReminders(outdated,true));
+                    Id(update,"update-reminders");
+                    actions.Children.Add(Space(update,0,0,0,16));
+                }
+                if(pending.Length>0) {
+                    var enable=Go("开启全部提醒",()=>EnableReminders(pending),outdated.Length>0?"outline":"main");
+                    Id(enable,"enable-reminders");
+                    actions.Children.Add(Space(enable,0,0,0,16));
+                }
+                view.Children.Add(Space(actions,19,0,4));
+                view.Children.Add(Space(Hint(outdated.Length>0?"让已开启的提醒使用新版识别规则。":"只在桌面提醒，不在对话里打断你。"),0,0,8));
             } else view.Children.Add(Space(title,27,0,8));
             foreach(var link in links) {
                 bool paired=!link.Yes("discovery") && links.Any(l=>l.S("client")==link.S("client") && l.Yes("allWorkspaces"));
@@ -73,13 +88,13 @@ namespace Coclon {
             foreach(var c in found.Where(c=>!links.Any(l=>l.S("client")==c.S("id")))) {
                 string id=c.S("id");
                 var lines=Col(One(c.S("name"),15,"ink",true),One(c.S("status")=="application"?"已检测到":"发现本机配置",13,"fade"));
-                var add=Go("连接",()=>NewLink(id),"outline");
-                Id(add,"connect-"+id,"连接 "+c.S("name"));
-                view.Children.Add(ListLine(LabelIcon(lines,"Plug"),add,13));
+                var add=Go("开启提醒",()=>EnableReminders(new[]{c}),"outline");
+                Id(add,"connect-"+id,"为 "+c.S("name")+" 开启提醒");
+                view.Children.Add(ListLine(LabelIcon(lines,"Bell"),add,13));
             }
             if(links.Length==0 && found.Length==0)
                 view.Children.Add(Space(Hint("未发现本机客户端。仍可手动选择，或安装后重新检测。"),8,0,7));
-            var connect=Go(found.Length==0?"连接 Agent":"其他客户端",NewLink,"plain","Plus");
+            var connect=Go("资料工具（可选）",NewLink,"plain","Plus");
             Id(connect,"new-link");
             view.Children.Add(Space(AtLeft(connect),9,0,13));
             var create=Go("新建项目",()=>ProjectEditor(null),"plain","FolderPlus");
@@ -150,7 +165,7 @@ namespace Coclon {
             if(client=="dsh")return "连接适用于所有配置档。重启 DeepSeek Harness 后生效。";
             if(!discover)return "重启客户端后，按提示启用连接。";
             switch(client) {
-                case "codex":return "重启 Codex，在 /hooks 中审核输入与结束事件。";
+                case "codex":return "在终端运行 codex，输入 /hooks。核对可可龙的 UserPromptSubmit 和 Stop 两项后选择信任，再打开新对话。";
                 case "claude":return "重启 Claude Code，按提示确认连接和事件权限。";
                 case "cursor":return "重启 Cursor 并允许连接。多目录窗口仅支持跨项目单条提醒。";
                 case "hermes":return "将启用本机插件。重启 Hermes 后，在命令行中使用。";
@@ -182,7 +197,7 @@ namespace Coclon {
             var refresh=Go("重新检测",scan,"muted","RefreshCw");Id(refresh,"rescan-clients");
             var name=Input("","留空使用客户端名称",80);
             var canRead=new CheckBox{Content="读取我明确共享给 Agent 的内容",IsChecked=true};
-            var canPropose=new CheckBox{Content="提交待确认建议",IsChecked=true};
+            var canPropose=new CheckBox{Content="允许 Agent 主动提交建议",IsChecked=false};
             var hook=new CheckBox{Content="跨项目发现值得保留的新输入"};
             var note=Hint("");
             var folder=Input("","留空覆盖所有本机项目，可选填限定目录",1024);
@@ -215,7 +230,7 @@ namespace Coclon {
             }
             changed();
             win.Add(Heading("连接 Agent",24),Space(Apart(status,refresh),9),
-                Space(client,6),Space(Hint("每条建议自动归类，由你确认。"),7),
+                Space(client,6),Space(Hint("把资料工具交给 Agent。只需要桌面提醒时无需设置。"),7),
                 Space(canRead,24,0,9),canPropose,Line(14,10),hook,Space(note,5,0,0,26),
                 Fold("更多选项",extras));
             Map config=null;

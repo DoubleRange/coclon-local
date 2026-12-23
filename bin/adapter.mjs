@@ -1,12 +1,25 @@
 #!/usr/bin/env node
 import { statSync } from 'node:fs'
-import { join } from 'node:path'
-import { createLibrary } from '../lib/library.mjs'
-import { serveAgent } from '../lib/stdio.mjs'
+import { join,dirname } from 'node:path'
+import { spawn } from 'node:child_process'
 
 const [mode,home,key] = process.argv.slice(2)
 const connection = process.env.COCLON_CONNECTION_TOKEN || process.env.COCLON_CONNECTION
 let reply='{}'
+// Cursor waits for beforeSubmitPrompt. Hand the minimal event to a hidden
+// process via stdin, so a locked database cannot hold up the conversation.
+function relay(event){
+  if(!/^[a-f0-9]{64}$/.test(key) || typeof event.session_id!=='string' ||
+     (event.hook_event_name==='UserPromptSubmit' && typeof event.prompt!=='string'))return
+  const child=spawn(process.execPath,['--disable-warning=ExperimentalWarning',process.argv[1],'hook',home,key],{
+    windowsHide:true,detached:true,cwd:dirname(process.execPath),
+    env:{SystemRoot:process.env.SystemRoot},stdio:['pipe','ignore','ignore']
+  })
+  child.once('error',()=>{})
+  child.stdin.on('error',()=>{})
+  child.stdin.end(JSON.stringify(event))
+  child.unref()
+}
 async function hook() {
   let length = 0
   const chunks = []
@@ -27,15 +40,20 @@ async function hook() {
       ...(event.workspace_roots.length>1?{cursorRoots:event.workspace_roots}:{}),
       cwd:event.workspace_roots[0],session_id:event.conversation_id||event.session_id,
       prompt:submit?event.prompt:undefined}
+    return relay(event)
   }
   if (!['UserPromptSubmit','Stop'].includes(event?.hook_event_name)) return
+  if (!statSync(join(home,'library.sqlite')).isFile()) return
+  const {createLibrary}=await import('../lib/library.mjs')
   const lib = createLibrary(home)
   try { lib.capture(key,event) } finally { lib.close() }
 }
 try {
-  if (!statSync(join(home,'library.sqlite')).isFile()) throw new Error()
   if (mode==='hook') await hook()
   else if (mode==='mcp' && connection && !key) {
+    if (!statSync(join(home,'library.sqlite')).isFile()) throw new Error()
+    const {createLibrary}=await import('../lib/library.mjs')
+    const {serveAgent}=await import('../lib/stdio.mjs')
     const lib = createLibrary(home)
     try { await serveAgent(lib.bind(connection)) }
     finally { lib.close() }

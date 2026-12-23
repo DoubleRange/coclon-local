@@ -2,7 +2,7 @@
 
 让不同的 AI Agent 用上你确认过的偏好、资料和技能。平时可可龙留在 Windows 托盘里，遇到值得留下的内容才会提醒你。
 
-**[下载 Windows x64 版](https://github.com/DoubleRange/coclon-local/releases/download/v1.6.0/coclon-local-1.6.0-windows-x64.zip)**　·　[版本与校验值](https://github.com/DoubleRange/coclon-local/releases/tag/v1.6.0)　·　[Agent 接入](docs/agents.md)　·　[English](README.en.md)
+**[下载 Windows x64 版](https://github.com/DoubleRange/coclon-local/releases/download/v1.6.1/coclon-local-1.6.1-windows-x64.zip)**　·　[版本与校验值](https://github.com/DoubleRange/coclon-local/releases/tag/v1.6.1)　·　[Agent 接入](docs/agents.md)　·　[English](README.en.md)
 
 <p align="center">
   <img src="docs/images/24-private.png" width="345" alt="后台提示是否要记住这个审美偏好，默认隐藏正文">
@@ -15,10 +15,16 @@
 
 1. 解压上面的 ZIP，双击 `可可龙.exe`。需要 Windows x64 和 .NET Framework 4.8 或更高版本。无需注册或另装 Node.js、Python。程序尚未签名，Windows 可能提示来源未知。
 2. 想先看效果，点「预览提醒」。点「连接 Agent」会自动查找本机的五种客户端。只要提醒，点「开启全部提醒」并核对名单即可。
-3. 重启已接入的客户端，按提示允许事件。Codex 需在 `/hooks` 中审核。保持可可龙在托盘运行。「等待首次输入」表示已写配置，首次收到新输入后会显示时间。
+3. 重启已接入的客户端，按提示允许事件。在终端运行 `codex` 后输入 `/hooks`，核对并信任可可龙的 `UserPromptSubmit` 和 `Stop`，重新打开 Codex 并开始新对话。保持可可龙在托盘运行。「尚未收到输入」表示还没有收到客户端事件。
 4. 收到提醒后点「查看建议」。默认仅自己可见。想交给第二个 Agent 时，先接入它并允许读取，再选「已授权 Agent」，核对可读名单后确认入库。
 
-**接入时无需选项目。** 提醒覆盖已确认的 Agent 今后各本机项目的新输入。需要读取或主动提交资料，可点「连接」或「其他客户端」另行授权工具。想限定范围，可单独连接并在「更多选项」填工作目录。归类可修改，新项目要经你确认才会创建。
+**只想要桌面提醒**时，开启提醒即可。Codex 通过后台事件交给可可龙筛选，模型无需调用工具，提醒内容和审核结果不会发回对话。原来接过「资料工具」的用户，可在「连接与项目」单独撤销该工具，保留「Codex · 提醒」。
+
+**从旧版升级**时，在「连接与项目」点「更新提醒」，核对名单后再按客户端提示授权。只更新已开启的独立提醒，保留原来的权限和项目范围。
+
+合格的「请记住」请求无需等回复。普通建议通常在本轮结束后提醒。个人资料只显示提醒，点开才能看到正文。一分钟内多条建议可能合并或延后。[检查接入和提醒状态](docs/agents.md)
+
+**接入时无需选项目。** 提醒覆盖已确认的 Agent 今后各本机项目的新输入。需要读取或主动提交资料，可点「资料工具（可选）」另行授权，主动提交默认关闭。只接一个客户端时，点它旁边的「开启提醒」。归类可修改，新项目要经你确认才会创建。
 
 ![点击连接 Agent 后自动检测本机客户端，项目管理默认折叠](docs/images/discovery.png)
 
@@ -65,7 +71,7 @@
 
 多轮识别默认关闭。退出可可龙后，在解压目录用 PowerShell 7.4 或更高版本运行 `./install-ranker.ps1` 一次。需要 Windows x64、Python 3.11 或 3.12 x64 和联网下载约 360 MB 模型文件。安装到当前用户目录，运行时用 CPU，无需登录或启动服务。未安装时仍有单条规则提醒。
 
-重新打开可可龙，确认「设置」显示本机提醒排序已启用。旧版事件连接请用新版重新接入，按客户端提示启用事件。在「设置 → 自定义模型 API」勾选「提醒时可用模型整理」和「多轮识别」。
+重新打开可可龙，确认「设置」显示本机提醒排序已启用。旧版独立提醒请先更新，工具和提醒合并的连接需要重新接入。在「设置 → 自定义模型 API」勾选「提醒时可用模型整理」和「多轮识别」。
 
 <img src="docs/images/rank-alert.png" width="392" alt="本机先判断，用户点击整理并查看才发送给模型">
 

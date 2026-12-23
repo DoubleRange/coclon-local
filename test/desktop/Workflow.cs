@@ -118,6 +118,7 @@ namespace Coclon {
             Checks.Assert(!popup.ShowActivated && !popup.IsActive && GetForegroundWindow()==before,"A3 foreground unchanged");
             Checks.Assert(!Checks.Tree<TextBlock>(popup).Any(t=>t.Text.Contains("现场声")),"A4 private text hidden");
             await Checks.Shot(popup,"24-private");
+            await Checks.Until(()=>!ticking,"desktop confirmation of the rendered notification");
             Checks.Press(Checks.Named(popup,"稍后"));
             Checks.Assert(popup==null && (await db.Call("list",new{status="pending"})).N("count")==1,"A6 later preserves pending");
             await db.Call("settings",new{showText=true});

@@ -2,7 +2,9 @@
 
 Keep your preferences, reference material and skills on Windows. An agent can suggest a change. You decide what to save, what to edit and which agents can read the result.
 
-**[Download for Windows x64](https://github.com/DoubleRange/coclon-local/releases/download/v1.6.0/coclon-local-1.6.0-windows-x64.zip)** · [Release and checksum](https://github.com/DoubleRange/coclon-local/releases/tag/v1.6.0) · [简体中文](README.md)
+**[Download for Windows x64](https://github.com/DoubleRange/coclon-local/releases/download/v1.6.1/coclon-local-1.6.1-windows-x64.zip)** · [Release and checksum](https://github.com/DoubleRange/coclon-local/releases/tag/v1.6.1) · [简体中文](README.md)
+
+After upgrading, open **连接与项目 → 更新提醒** to update existing reminder-only commands. Review the listed clients and reapprove the updated commands in each client. Tool permissions remain unchanged.
 
 The desktop interface is in Simplified Chinese. The offline rules focus on short Chinese prompts.
 
@@ -14,14 +16,14 @@ The desktop interface is in Simplified Chinese. The offline rules focus on short
 ## Getting started
 
 1. Extract the ZIP and launch `可可龙.exe`. The app requires Windows x64 and .NET Framework 4.8 or later. Node.js is bundled. The executable is unsigned.
-2. Select **连接 Agent**. The app checks for five supported clients. Click **连接** beside a detected client. Allow the first to propose and the second to read. Each connection can work across multiple projects.
-3. Select **开启全部提醒** and confirm the detected clients to enable reminders across local projects. This leaves existing MCP access unchanged. For a single client, enable **跨项目发现值得保留的新输入**. An optional folder limit is under **更多选项**. Restart the client and review its permissions. Close the main window to leave the app in the tray.
+2. Select **连接 Agent** and choose **开启提醒** for one client or **开启全部提醒** for all detected clients. Confirm the list, restart each client and review its permissions. Leave COCLON running in the tray.
+3. Desktop reminders install no model tools. To share confirmed entries separately, open **资料工具（可选）**. Proposals from the model require explicit opt-in. Existing tool grants remain unchanged until revoked.
 4. Ask the first agent to use `coclon_propose`. Open **查看建议**, make any edits, review the suggested project, select **已授权 Agent** and check the list of readers and click **确认入库**. The default is **仅自己** (private).
 5. Ask the second agent to query the approved text with `coclon_recall`. Revoking access blocks future reads. It cannot retrieve copies already sent to an agent.
 
 ## Client support
 
-- **Codex, Claude Code, Cursor, Hermes Agent and DeepSeek Harness** have built-in setup, optional input events and removal. Review Codex events with `/hooks`. Multi-root Cursor windows support single-turn reminders with an all-project grant. Hermes uses the selected local profile. The DeepSeek Harness user overlay applies to all profiles.
+- **Codex, Claude Code, Cursor, Hermes Agent and DeepSeek Harness** have built-in setup, optional input events and removal. Run `codex`, enter `/hooks`, review the COCLON commands for `UserPromptSubmit` and `Stop`, and trust each if appropriate. Restart Codex and open a new conversation. An eligible explicit request to remember something can trigger a private review prompt before the reply arrives. Multi-root Cursor windows support single-turn reminders with an all-project grant. Hermes uses the selected local profile. The DeepSeek Harness user overlay applies to all profiles.
 - Tests used real Windows CLIs with isolated profiles. The four new clients used synthetic local model responses. Tests covered approval, recall, undo and removal, including a Claude Code to DeepSeek Harness handoff. Codex tests cover tool and event discovery with separate event replay. [Test scope and versions](docs/client-tests.md)
 - **Other local stdio MCP clients** can use the generated command, arguments and environment. They must call a tool to submit a suggestion. See the [client-specific guide](docs/agents.md).
 

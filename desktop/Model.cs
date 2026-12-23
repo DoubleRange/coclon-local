@@ -190,17 +190,12 @@ namespace Coclon {
         string rankState="";
         async Task<Map> RankPoll(bool allow) {
             var service=model;
-            var t=await db.Call("rankTick",new{allowAlert=allow && background==null,
+            var t=await db.Call("rankTick",new{allowAlert=allow && background==null,confirmDelivery=true,
                 since=service==null?0:service.Since,multi=service!=null && service.Multi});
             rankState=t.S("ranker");
             if(service!=model)return new Map();
             if(readyGroup.S("id")!=t.M("ready").S("id"))latestVersion=-1;
             readyGroup=t.M("ready");
-            if(allow && service!=null && service.AutoRoute && t.M("alert").Yes("autoRoute")) {
-                routingId=t.M("alert").S("id");
-                routingTask=RouteAlert(t.M("alert"));
-                await Task.WhenAny(routingTask,Task.Delay(160));
-            }
             return t;
         }
         // Only a single locally selected, project-eligible reminder can use

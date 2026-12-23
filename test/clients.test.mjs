@@ -1,6 +1,7 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { spawnSync } from 'node:child_process'
+import { DatabaseSync } from 'node:sqlite'
 import { existsSync, linkSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
@@ -203,7 +204,26 @@ test('Cursor keeps JSONC comments, trailing commas and unrelated entries through
   assert.equal(read(hooks),b)
 })
 
-test('Cursor adapter accepts one authorized workspace only, groups the end signal and respects owner review and revocation',t=>{
+test('Cursor can submit while the library is write-locked and receives no model context',async t=>{
+  const {home,folder,owner,connect}=fixture(t,'cursor')
+  const {grant,config}=connect()
+  const {command,args:[flag,adapter]}=JSON.parse(config.entry)
+  const blocker=new DatabaseSync(join(home,'library.sqlite'))
+  const event={hook_event_name:'beforeSubmitPrompt',conversation_id:'lock-test',workspace_roots:[folder],prompt:'请记住我叫小周'}
+  try{
+    blocker.exec('BEGIN IMMEDIATE')
+    const result=spawnSync(command,[flag,adapter,'hook',home,grant.hookToken],
+      {input:JSON.stringify(event),encoding:'utf8',windowsHide:true,timeout:2200})
+    assert.equal(result.status,0)
+    assert.equal(result.stderr,'')
+    assert.deepEqual(JSON.parse(result.stdout),{continue:true})
+    assert.equal(owner('list',{status:'pending'}).count,0)
+  }finally{blocker.close()}
+  for(let i=0;i<120 && !owner('list',{status:'pending'}).count;i++)await new Promise(r=>setTimeout(r,25))
+  assert.equal(owner('list',{status:'pending'}).count,1)
+})
+
+test('Cursor adapter accepts one authorized workspace only, groups the end signal and respects owner review and revocation',async t=>{
   const {lib,home,folder,temp,owner,mcp,hooks,connect} = fixture(t,'cursor')
   const {grant,config} = connect()
   const receipt = installClient(home,config)
@@ -234,6 +254,7 @@ test('Cursor adapter accepts one authorized workspace only, groups the end signa
   assert.equal(owner('state').links[0].lastHook,null)
   dispatch(submit,[inside])
   dispatch(submit,[inside])
+  for(let i=0;i<120 && !pending().count;i++)await new Promise(r=>setTimeout(r,25))
   assert.equal(pending().count,1)
   const row = owner('detail',pending().items[0])
   assert.equal(row.evidence,input)
@@ -250,7 +271,9 @@ test('Cursor adapter accepts one authorized workspace only, groups the end signa
   dispatch(stop,[folder,other])
   assert.equal(nudge(),undefined)
   dispatch(stop,[folder])
-  assert.equal(nudge().count,1)
+  let alert
+  for(let i=0;i<120 && !(alert=nudge());i++)await new Promise(r=>setTimeout(r,25))
+  assert.equal(alert.count,1)
   assert.equal(nudge(),undefined)
   const body = '短片外景保留自然光。'
   const approved = owner('decide',{id:row.id,revision:row.revision,action:'approve',scope:'project',changes:{body}})

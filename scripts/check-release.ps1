@@ -1,7 +1,7 @@
 # External client. It can operate only windows whose PID matches the child
 # launched here with --trial. No desktop-wide clicks, keys, screenshots or clipboard.
 [CmdletBinding()]
-param([ValidateRange(1,10)][int]$Runs=1,[switch]$Handoff,[switch]$Skills)
+param([ValidateRange(1,10)][int]$Runs=1,[switch]$Handoff,[switch]$Skills,[switch]$NameReminder)
 Set-StrictMode -Version Latest
 $ErrorActionPreference='Stop'
 Add-Type -AssemblyName UIAutomationClient,UIAutomationTypes
@@ -107,18 +107,22 @@ function Invoke-TrialHandoff {
     }
     Invoke-TrialButton 'nav-links'
     Invoke-TrialButton 'new-link'
+    Switch-TrialCheckbox 'link-propose'
     Switch-TrialCheckbox 'link-hook'
     Invoke-TrialButton 'grant'
     Invoke-TrialButton 'install-client'
     $config=Join-Path $FolderPath 'Library\test-client\config.toml'
     $null=Wait-ForElement {if (Test-Path -LiteralPath $config) {return $true}} 'sandbox connection A'
     Invoke-TrialButton 'new-link'
-    Switch-TrialCheckbox 'link-propose'
     Invoke-TrialButton 'grant'
     Invoke-TrialButton 'install-client'
     $null=Wait-ForElement {if (@(Select-String -LiteralPath $config -Pattern '^# COCLON .+ BEGIN').Count -eq 2){return $true}} 'sandbox connection B'
     $tool=Join-Path $PSScriptRoot 'release-client.py'
-    $operation=if($Mode -eq 'personal'){'submit-personal'}else{'submit'}
+    $operation=if($Mode -eq 'personal'){'submit-personal'}elseif($Mode -eq 'short-name'){'submit-name'}else{'submit'}
+    if($Mode -eq 'short-name'){
+        Invoke-TrialButton 'nav-pending'
+        $submitted=[Diagnostics.Stopwatch]::StartNew()
+    }
     & python -B $tool $FolderPath $operation
     if($LASTEXITCODE -ne 0){throw 'A or B integration failed'}
     $wait=[Diagnostics.Stopwatch]::StartNew()
@@ -145,23 +149,32 @@ function Invoke-TrialHandoff {
     }
     $null=Get-TrialControl 'review-alert'
     $script:deliveryMs=$wait.ElapsedMilliseconds
-    if($Mode -eq 'personal'){
+    if($Mode -in @('personal','short-name')){
+        $expected=if($Mode -eq 'short-name'){'我叫小周'}else{'我慢慢意识到，允许停顿会给彼此更多思考空间。'}
+        if($Mode -eq 'short-name'){$script:deliveryMs=$submitted.ElapsedMilliseconds}
+        $popupFound=$false
         foreach($window in $element::RootElement.FindAll($children,$script:onlyTrial)){
             if($window.Current.Name -ne '可可龙提醒'){continue}
+            $popupFound=$true
             foreach($el in $window.FindAll($desc,[System.Windows.Automation.Condition]::TrueCondition)){
-                if($el.Current.Name.Contains('停顿') -or $el.Current.Name.Contains('仅自己保存')){throw 'Sensitive preview shown'}
+                if($el.Current.Name -match '停顿|小周|仅自己保存'){throw 'Sensitive preview shown'}
             }
         }
+        if(!$popupFound){throw 'Missing reminder window'}
         Invoke-TrialButton 'review-alert'
+        $edit=Get-TrialControl 'edit-body'
+        if($edit.GetCurrentPattern([System.Windows.Automation.ValuePattern]::Pattern).Current.Value.Trim() -ne $expected){throw 'Unexpected personal suggestion'}
         $chooser=Get-TrialControl 'edit-access' -IncludeDisabled
         if($chooser.Current.IsEnabled){throw 'Personal access must be locked'}
         Invoke-TrialButton 'commit'
         $null=Get-TrialControl 'undo-receipt'
         Invoke-TrialButton 'nav-judgment'
-        Wait-ForRecord '我慢慢意识到，允许停顿会给彼此更多思考空间。'
+        Wait-ForRecord $expected
         & python -B $tool $FolderPath 'private'
         if($LASTEXITCODE -ne 0){throw 'Personal content leaked'}
-        Write-Output "PASS hidden personal preview, locked private scope. Stop return to button $script:deliveryMs ms"
+        if($Mode -eq 'short-name'){
+            Write-Output "PASS explicit short name with no Stop, hidden preview and private review. Test client start to visible review button $script:deliveryMs ms"
+        }else{Write-Output "PASS hidden personal preview, locked private scope. Stop return to button $script:deliveryMs ms"}
         return
     }
     Invoke-TrialButton 'review-alert'
@@ -213,7 +226,10 @@ for($i=0;$i -lt $Runs;$i++){
         Wait-ForRecord $inputText
         $script:deliveryMs=$null
         $mode='basic'
-        if ($Skills) {
+        if ($NameReminder) {
+            $mode='short-name'
+            Invoke-TrialHandoff $folder.FullName $mode
+        } elseif ($Skills) {
             $mode='skills'
             Invoke-TrialSkill $folder.FullName
         } elseif ($Handoff -and $i -lt 3) {
@@ -225,7 +241,9 @@ for($i=0;$i -lt $Runs;$i++){
         if(!$process.WaitForExit(9000) -or $process.ExitCode -ne 0){throw 'Unclean exit'}
         if(Test-Path -LiteralPath $folder.FullName){throw 'Temporary profile was not cleaned'}
         Write-Output 'PASS private entry, recall by search, exit and isolated cleanup'
-        $results+=[pscustomobject]@{run=$i+1;windowMs=$visible;startupMs=$startup;workflowMs=$timer.ElapsedMilliseconds;mode=$mode;stopReturnToReviewMs=$script:deliveryMs;result='pass'}
+        $row=[ordered]@{run=$i+1;windowMs=$visible;startupMs=$startup;workflowMs=$timer.ElapsedMilliseconds;mode=$mode;result='pass'}
+        if($NameReminder){$row.clientStartToReviewMs=$script:deliveryMs}else{$row.stopReturnToReviewMs=$script:deliveryMs}
+        $results+=[pscustomobject]$row
     }finally{
         if(!$process.HasExited){
             try {Invoke-TrialButton 'nav-settings';Invoke-TrialButton 'quit'}catch{}
@@ -236,5 +254,5 @@ for($i=0;$i -lt $Runs;$i++){
     }
 }
 $report=[ordered]@{sha256=(Get-FileHash -LiteralPath $exe).Hash;measurements=$results}
-$name=if($Skills){'release-skills.json'}else{'release.json'}
+$name=if($NameReminder){'release-short.json'}elseif($Skills){'release-skills.json'}else{'release.json'}
 [IO.File]::WriteAllText((Join-Path $checks $name),($report | ConvertTo-Json -Depth 5),[Text.UTF8Encoding]::new($false))

@@ -1,6 +1,6 @@
 # 本机交接中的开源组件
 
-## Windows 1.6.0 中的组合
+## Windows 1.6.1 中的组合
 
 可选的本机提醒排序使用 [阿里 GTE 多语言重排模型](https://huggingface.co/Alibaba-NLP/gte-multilingual-reranker-base)（Apache-2.0），由[安装脚本](../scripts/install-ranker.ps1)获取 [ONNX Community 转换版](https://huggingface.co/onnx-community/gte-multilingual-reranker-base/tree/ee64367e35a2db0da46bb6497e13a18f8bd585cb) 的 INT8 权重和分词器。通过 [ONNX Runtime](https://github.com/microsoft/onnxruntime) 和 [Tokenizers](https://github.com/huggingface/tokenizers) 在本机 CPU 执行。安装时另行下载模型与推理依赖，发布包不内置这些文件。
 

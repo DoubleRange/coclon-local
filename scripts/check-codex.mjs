@@ -40,6 +40,8 @@ try{
   console.log(version)
   const grant=lib.owner('connect',{automatic:true,name:'QA discovery',folder:work,canRead:true,canPropose:true})
   const config=configuration(join(dir,'Library'),grant)
+  for(const handlers of Object.values(JSON.parse(config.hooks).hooks))
+    assert.equal(handlers[0].hooks[0].async,true)
   installCodex(home,config)
   const list=JSON.parse(run(['mcp','list','--json']))
   assert.ok(list.length===1 && list[0].name===config.name && list[0].enabled)
@@ -68,7 +70,7 @@ try{
       return reply.result
     }finally{replies.delete(id);clearTimeout(timeout)}
   }
-  await ask('initialize',{clientInfo:{name:'coclon_check',title:'COCLON check',version:'1.6.0'},capabilities:{experimentalApi:true}})
+  await ask('initialize',{clientInfo:{name:'coclon_check',title:'COCLON check',version:'1.6.1'},capabilities:{experimentalApi:true}})
   send({method:'initialized',params:{}})
   const status=await ask('mcpServerStatus/list',{serverName:config.name})
   const service=status.data.find(s=>s.name===config.name)

@@ -43,7 +43,14 @@ function forward(command, grant, payload) {
 
 export function apply(ctx, {command, key}) {
   const sent = new WeakMap()
-  async function observe({agent, messages}) {
+  let queued=0, tail=Promise.resolve()
+  function enqueue(grant,payload) {
+    if (queued>=16) return false
+    queued++
+    tail=tail.then(()=>forward(command,grant,payload)).catch(()=>{}).finally(()=>{queued--})
+    return true
+  }
+  function observe({agent, messages}) {
     const {session} = agent
     if (!messages.length || ctx.workingDirectory.host?.(session)) return
     const cwd = ctx.workingDirectory.get(session)
@@ -60,20 +67,19 @@ export function apply(ctx, {command, key}) {
       if (message.role !== 'user' || message.source?.kind !== 'user' || message.content?.length !== 1) continue
       const block = message.content[0]
       if (block.type !== 'text' || typeof block.text !== 'string' || block.text.length > 1400) continue
-      await forward(command, grant, {...scope, hook_event_name: 'UserPromptSubmit', prompt: block.text})
-      sent.set(agent, scope)
+      if(enqueue(grant, {...scope, hook_event_name: 'UserPromptSubmit', prompt: block.text}))sent.set(agent, scope)
     }
   }
-  ctx.on('agent/pre-step', async (payload, next) => {
-    try { await observe(payload) }
+  ctx.on('agent/pre-step', (payload, next) => {
+    try { observe(payload) }
     catch { /* Missing or revoked connectors never interrupt the host. */ }
     return next()
   })
-  ctx.on('agent/turn-stopping', async ({agent}) => {
+  ctx.on('agent/turn-stopping', ({agent}) => {
     const scope = sent.get(agent)
     if (!scope) return
     sent.delete(agent)
-    try { await forward(command, credentials(key), {...scope, hook_event_name: 'Stop'}) }
+    try { enqueue(credentials(key), {...scope, hook_event_name: 'Stop'}) }
     catch { /* No logging of private input or paths. */ }
   })
 }

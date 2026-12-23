@@ -3,6 +3,28 @@ import json
 import os
 from pathlib import Path
 import subprocess
+from concurrent.futures import ThreadPoolExecutor
+from threading import BoundedSemaphore
+
+
+# Parent callbacks return immediately. Preserve submission/stop order and
+# bound the backlog even when the local database is unavailable.
+_worker = ThreadPoolExecutor(max_workers=1)
+_slots = BoundedSemaphore(16)
+
+
+def _send(argv, payload):
+    try:
+        subprocess.run(
+            argv, input=payload,
+            env={k: v for k, v in os.environ.items() if k.upper() in {"SYSTEMROOT", "WINDIR", "TEMP", "TMP"}},
+            stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, timeout=3,
+            creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0),
+        )
+    except (OSError, ValueError, TypeError, subprocess.SubprocessError):
+        pass
+    finally:
+        _slots.release()
 
 
 def _deliver(ctx, kind, session_id, prompt=None):
@@ -32,12 +54,13 @@ def _deliver(ctx, kind, session_id, prompt=None):
                 return
             data["prompt"] = prompt
         # No shell, no inherited model credentials, no transcript path or stdout.
-        subprocess.run(
-            settings["argv"], input=json.dumps(data, ensure_ascii=False).encode("utf-8"),
-            env={k: v for k, v in os.environ.items() if k.upper() in {"SYSTEMROOT", "WINDIR", "TEMP", "TMP"}},
-            stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, timeout=3,
-            creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0),
-        )
+        payload = json.dumps(data, ensure_ascii=False).encode("utf-8")
+        argv = settings["argv"]
+        if _slots.acquire(blocking=False):
+            try:
+                _worker.submit(_send, argv, payload)
+            except (OSError, RuntimeError):
+                _slots.release()
     except (OSError, ValueError, KeyError, TypeError, AttributeError, RuntimeError, subprocess.SubprocessError):
         # Suggestion delivery must not block inference or leak a prompt in diagnostics.
         return

@@ -41,6 +41,7 @@ namespace Coclon {
             var top=Apart(Row(Logo(21),Space(Txt(example?"可可龙   ·   提醒预览":"可可龙",13,"pine",true),0,0,0,8)),
                 Dismiss());
             var total=m.N("count");
+            if(!example && m.S("subtype")=="profile")timer.Interval=TimeSpan.FromSeconds(60);
             string title=total>1?"有 "+total+" 条建议等你确认":m.S("subtype")=="insight"?"有一段感悟值得留下吗？":
                 m.S("kind")=="skill"?"要把这个方法保存为技能吗？":m.S("subtype")=="character"?"有一条关于自己的新认识":
                 m.S("subtype")=="taste"?"要记住这个审美偏好吗？":"有一条"+type+"建议待确认";
@@ -201,9 +202,7 @@ namespace Coclon {
                     }
                 }
                 if(t.M("alert")!=null && !exiting) {
-                    var m=t.M("alert");
-                    if(IsActive && page=="pending") Say("有 "+m.N("count")+" 条新建议","查看",()=>ShowPage("pending"));
-                    else Notify(m,false);
+                    if(popup==null && DesktopAvailable() && OwnedWindows.Count==0)await DisplayAlert(t);
                 } else if(allow && popup==null && (due==0 || due>DateTimeOffset.UtcNow.ToUnixTimeMilliseconds()+2000)) {
                     await CheckForSkills();
                 }
@@ -216,12 +215,28 @@ namespace Coclon {
                 }
             } finally {ticking=false;}
         }
+        async Task DisplayAlert(Map batch) {
+            var alert=batch.M("alert");
+            var service=model;
+            bool automatic=service!=null && service.AutoRoute && alert.Yes("autoRoute");
+            var view=new Map(alert);
+            if(automatic){view.Remove("organize");view["canSave"]=false;}
+            var rendered=new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
+            Notify(view,false,rendered);
+            if(!await rendered.Task || exiting)return;
+            var receipt=await db.Call("delivered",new{ticket=batch.S("delivery")});
+            if(automatic && receipt.Yes("ok") && service==model && !exiting &&
+                popup!=null && popup.IsVisible && OwnedWindows.Count==0){
+                routingId=alert.S("id");
+                routingTask=RouteAlert(alert);
+            }
+        }
         async Task FromAlert(Func<Task> action){
             bool last=fromAlert;
             fromAlert=true;
             try{await action();}finally{fromAlert=last;}
         }
-        void Notify(Map m,bool preview) {
+        void Notify(Map m,bool preview,TaskCompletionSource<bool> rendered=null) {
             if(popup!=null)popup.Close();
             popup=new Reminder(m,m.Yes("localSkills")?"技能":Subtype(m.S("kind"),m.S("subtype")),async()=>{
                 if(!IsEnabled || OwnedWindows.Count!=0){BringBack();return;}
@@ -236,6 +251,11 @@ namespace Coclon {
                 await Reload(true);
                 Say("已存入"+Kind(result.S("kind"))+"，仅自己可见","撤销",()=>Decision(result,"undo"));
             }),preview);
+            if(rendered!=null){
+                var window=popup;
+                window.ContentRendered+=delegate{rendered.TrySetResult(window.IsVisible);};
+                window.Closed+=delegate{rendered.TrySetResult(false);};
+            }
             popup.Closed+=delegate{popup=null;};
             popup.Show();
         }

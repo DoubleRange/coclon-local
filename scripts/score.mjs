@@ -16,7 +16,7 @@ assert.ok(log.includes('UI OK') && /^# fail 0\r?$/m.test(read('node-tests.txt'))
 const passed=label=>log.includes(' PASS '+label)
 const points=tasks=>4*tasks.filter(task=>task.every(passed)).length
 const connect=points([
-  ['detected client preselected','no project selector','write isolated config'],
+  ['detected client preselected','no project selector','write isolated config','individual setup installs only reminders','optional tools default to no proposals'],
   ...['claude','cursor','hermes','dsh'].map(client=>['discovery starts off','installed with discovery',
     'removed only its own settings'].map(label=>client+' '+label))
 ])

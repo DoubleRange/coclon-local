@@ -333,7 +333,7 @@ namespace Coclon {
             var writers=state.Rows("links").Where(x=>x.Yes("canPropose")).ToArray();
             bool linked=writers.Length>0;
             bool connected=writers.Any(x=>x.N("lastSeen")>0 || x.N("lastHook")>0);
-            bool needsHooks=writers.Any(x=>x.S("client")=="codex" && x.Yes("installed") && x.S("folder")!="" && x.N("lastHook")==0);
+            bool needsHooks=writers.Any(x=>x.S("client")=="codex" && x.Yes("installed") && x.Yes("discovery") && x.N("lastHook")==0);
             var actions=Row();
             if(!linked)actions.Children.Add(Go("连接 Agent",()=>ShowPage("links"),"main","Plug"));
             else if(!connected)actions.Children.Add(Go("查看连接",()=>ShowPage("links"),"main","Plug"));
@@ -342,7 +342,7 @@ namespace Coclon {
             var note=connected?"新建议会留在这里。关闭主窗口后，可可龙仍在托盘中运行。":
                 linked?"重启客户端后，连接状态会自动更新。":
                 "接入 Agent 后，新的建议会在这里等你确认。\n你也可以随时记下自己的想法。";
-            if(needsHooks)note+="\n在 Codex 里打开 /hooks，审核输入与结束事件。";
+            if(needsHooks)note+="\n在终端运行 codex，再输入 /hooks，审核输入与结束事件。";
             var center=Empty(linked&&!connected?"Plug":"Inbox",lead,note,actions);
             view.Children.Add(center);
             view.Children.Add(Line(Height<640?39:Math.Max(76,(Height-454)*0.46),19));

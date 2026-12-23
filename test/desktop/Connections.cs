@@ -20,7 +20,7 @@ namespace Coclon {
         // Target only this test sheet's own native confirmation. Never send desktop-wide input.
         static async Task ConfirmRemoval(Window sheet,string caption="撤销连接") {
             var owner=new WindowInteropHelper(sheet).Handle;
-            if(!Bundle.Isolated || owner==IntPtr.Zero || (caption=="撤销连接"?sheet.Title!="管理连接":caption!="开启全部提醒"))throw new InvalidOperationException();
+            if(!Bundle.Isolated || owner==IntPtr.Zero || (caption=="撤销连接"?sheet.Title!="管理连接":caption!="开启全部提醒" && caption!="开启提醒"))throw new InvalidOperationException();
             const uint EnabledPopup=6, Owner=4, Click=0x00F5;
             var title=new StringBuilder(80);
             IntPtr ok=IntPtr.Zero;
@@ -41,6 +41,9 @@ namespace Coclon {
                 var clients=Checks.Find<ComboBox>(setup,"client");
                 clients.SelectedItem=clients.Items.Cast<Choice>().Single(c=>c.Key==key);
                 var hook=Checks.Find<CheckBox>(setup,"link-hook");
+                var propose=Checks.Find<CheckBox>(setup,"link-propose");
+                Checks.Assert(propose.IsChecked==false,key+" proposal tool requires opt-in");
+                propose.IsChecked=true;
                 var folder=Checks.Find<TextBox>(setup,"link-folder");
                 Checks.Assert(hook.IsEnabled && hook.IsChecked!=true && !folder.IsVisible,key+" discovery starts off");
                 hook.IsChecked=true;

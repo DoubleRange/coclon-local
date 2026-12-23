@@ -21,6 +21,8 @@ with (test / "config.toml").open("rb") as conf:
     first, second = tomllib.load(conf)["mcp_servers"].values()
 stage = sys.argv[2]
 phrase = "我慢慢意识到，允许停顿会给彼此更多思考空间。" if stage == "submit-personal" else "以后剪辑短片时，我偏好自然的现场声。"
+if stage == "submit-name":
+    phrase = "请记住我叫小周"
 edited = "短片转场时保留现场声，人物对白除外。"
 runtime = next((folder / "Runtime").glob("*/node.exe")).resolve()
 assert runtime.is_relative_to(folder)
@@ -45,7 +47,7 @@ def invoke(assignment, tool, args):
                             creationflags=subprocess.CREATE_NO_WINDOW)
     assert result.returncode == 0 and not result.stderr
     replies = result.stdout.splitlines()
-    assert len(replies) == 2 and json.loads(replies[0])["result"]["serverInfo"]["version"] == "1.6.0"
+    assert len(replies) == 2 and json.loads(replies[0])["result"]["serverInfo"]["version"] == "1.6.1"
     data = json.loads(replies[-1])["result"]
     assert not data.get("isError")
     return json.loads(data["content"][0]["text"])
@@ -53,6 +55,7 @@ def invoke(assignment, tool, args):
 
 def hook_event(name):
     listeners = json.loads((test / "hooks.json").read_text(encoding="utf-8"))["hooks"]
+    assert listeners[name][0]["hooks"][0]["async"] is True
     cmd = listeners[name][0]["hooks"][0]["command"]
     token = cmd.rsplit(" ", 1)[-1]
     assert re.fullmatch("[0-9a-f]{64}", token)
@@ -67,11 +70,12 @@ def hook_event(name):
     assert not run.returncode and not run.stderr and json.loads(run.stdout) == {}
 
 
-if stage in ("submit", "submit-personal"):
+if stage in ("submit", "submit-personal", "submit-name"):
     assert invoke(first,"list_skills",{})["skills"] == []
     hook_event("UserPromptSubmit")
-    assert invoke(second,"recall",{"query":"现场声 停顿"})["items"] == []
-    hook_event("Stop")
+    assert invoke(second,"recall",{"query":"现场声 停顿 小周"})["items"] == []
+    if stage != "submit-name":
+        hook_event("Stop")
     print("PASS configured A hook and active B cannot read a pending preference")
 elif stage == "edited":
     seen = invoke(second,"recall",{"query":"现场声"})["items"]
@@ -79,8 +83,8 @@ elif stage == "edited":
     assert "evidence" not in seen[0] and phrase not in json.dumps(seen,ensure_ascii=False)
     print("PASS second installed client reads exactly the edited version")
 elif stage in ("undone","private"):
-    assert invoke(second,"recall",{"query":"现场声 停顿"})["items"] == []
-    assert invoke(first,"recall",{"query":"现场声 停顿"})["items"] == []
+    assert invoke(second,"recall",{"query":"现场声 停顿 小周"})["items"] == []
+    assert invoke(first,"recall",{"query":"现场声 停顿 小周"})["items"] == []
     print("PASS both installed clients lost access after UI undo" if stage=="undone" else "PASS private content invisible to either client")
 else:
     raise ValueError("Invalid phase")

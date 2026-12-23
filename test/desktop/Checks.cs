@@ -139,6 +139,7 @@ namespace Coclon {
             Checks.Assert(state.Rows("projects").Length==2,"create project");
             Inspect("连接 Agent",async s=>{
                 await Checks.Shot(s,"13-new-link");
+                Checks.Find<CheckBox>(s,"link-propose").IsChecked=true;
                 Checks.Find<CheckBox>(s,"link-hook").IsChecked=true;
                 Checks.Find<TextBox>(s,"link-folder").Text=Bundle.Home;
                 Inspect("接入 Codex",async config=>{
@@ -160,15 +161,24 @@ namespace Coclon {
             var second=await db.Call("connect",new{projectId=DefaultProject,name="Claude Code",canRead=true,canPropose=false});
             await Reload();
             await Checks.Shot(this,"12-connections");
-            bool scanned=false;
+            var cursorConsent=ConfirmRemoval(this,"开启提醒");
+            Checks.Press(Checks.Find<Button>(this,"connect-cursor"));
+            await cursorConsent;
+            await Checks.Until(()=>state.Rows("links").Any(l=>l.S("client")=="cursor"),"open detected client");
+            var cursorOnly=state.Rows("links").Single(l=>l.S("client")=="cursor");
+            Checks.Assert(cursorOnly.Yes("eventsOnly") && !cursorOnly.Yes("canRead") &&
+                !File.Exists(Path.Combine(Bundle.Home,"test-cursor",".cursor","mcp.json")),"individual setup installs only reminders");
+            await db.Call("detachClient",new{id=cursorOnly.S("id"),confirm=true});
+            await db.Call("revoke",new{id=cursorOnly.S("id")});
+            await Reload(true);
             Inspect("连接 Agent",async s=>{
                 Checks.Assert(KeyOf(Checks.Find<ComboBox>(s,"client"))=="cursor","detected client preselected");
                 Checks.Assert(!Checks.Tree<ComboBox>(s).Any(box=>AutomationProperties.GetAutomationId(box)=="link-project"),"no project selector");
+                Checks.Assert(Checks.Find<CheckBox>(s,"link-propose").IsChecked==false,"optional tools default to no proposals");
                 await Checks.Shot(s,"detected-cursor");
-                s.Close();scanned=true;
+                s.Close();
             });
-            Checks.Press(Checks.Find<Button>(this,"connect-cursor"));
-            await Checks.Until(()=>scanned,"open detected client");
+            await NewLink("cursor");
             Inspect("管理连接",async s=>{await Checks.Shot(s,"19-manage");s.Close();});
             await ManageLink(linked);
             Inspect("连接 Agent",async s=>{

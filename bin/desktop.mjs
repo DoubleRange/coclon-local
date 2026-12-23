@@ -6,7 +6,7 @@ import { createLibrary } from '../lib/library.mjs'
 import { reminderEngine } from '../lib/ranking.mjs'
 import { configuration } from '../lib/connection-config.mjs'
 import { compare } from '../ui/compare.mjs'
-import { details,installClient,detachClient } from '../lib/clients.mjs'
+import { details,installClient,detachClient,updateReminders } from '../lib/clients.mjs'
 import { detectClients,enableReminders } from '../lib/detect.mjs'
 
 const home = process.argv[2]
@@ -17,6 +17,7 @@ let pending
 function dispatch(op,args) {
   if(op==='detectClients')return {clients:detectClients(home)}
   if(op==='enableReminders')return enableReminders(home,lib.owner,args)
+  if(op==='updateReminders')return updateReminders(home,lib.owner,args)
   if (op==='compare') return compare(args.before,args.after)
   if (op==='cancelSetup') {pending=undefined;return {}}
   if (op==='installCodex'||op==='installClient') {
