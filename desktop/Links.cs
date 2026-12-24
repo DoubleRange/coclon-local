@@ -32,6 +32,7 @@ namespace Coclon {
             return LinkScope(link)+(link.Yes("automatic")?"":" · "+ProjectName(link.S("projectId")))+"  ·  "+Rights(link);
         }
         static string ReminderStatus(Map link) {
+            if(link.Yes("localSession"))return link.N("lastHook")>0?"本机读取  ·  最近输入  "+link.Time("lastHook"):"本机读取  ·  等待新消息";
             if(!link.Yes("discovery"))return "仅工具  ·  未开启提醒";
             if(link.Yes("updateReminder"))return "提醒仍在使用旧版";
             if(link.S("client")=="codex" && link.N("lastHook")==0)
@@ -44,13 +45,15 @@ namespace Coclon {
             string remote=model!=null && model.AutoRoute?"\n\n后台判断项目已启用，筛中的单条建议会自动发给 "+model.Host+"。":"";
             var prompt=update?"更新以下提醒？\n\n"+names+"\n\n只更新已开启的提醒程序，权限和范围保持不变。请重启客户端，并按提示重新审核命令。":
                 "为 "+names+" 开启跨项目提醒？\n\n今后各本机项目的新输入会交给可可龙在本机筛选。只在桌面提醒，不回看历史，不给 Agent 添加工具或读取权限。";
+            bool localCodex=!update && state.M("recent").Yes("available") && choices.Any(c=>c.S("id")=="codex");
+            if(localCodex)prompt+="\n\n"+CodexNotice;
             if(!Confirm(this,prompt+remote,update?"更新提醒":choices.Length==1?"开启提醒":"开启全部提醒"))return;
-            var results=(await db.Call(update?"updateReminders":"enableReminders",new{confirm=true,ids=choices.Select(c=>c.S("id")).ToArray()})).Rows("results");
+            var results=(await db.Call(update?"updateReminders":"enableReminders",new{confirm=true,localCodex,ids=choices.Select(c=>c.S("id")).ToArray()})).Rows("results");
             await Reload(true);
             var failed=results.Where(c=>c.S("status")=="failed").Select(c=>c.S("name")+"  "+c.S("error")).ToArray();
             if(failed.Length>0)Warn((update?"以下提醒未更新。\n":"以下客户端未开启提醒。\n")+String.Join("\n",failed),this);
             if(results.Any(c=>c.S("status")!="failed"))
-                Say(results.Any(c=>c.S("client")=="codex" && c.S("status")!="failed")?
+                Say(localCodex && choices.Length==1?"本机读取已开启，无需重启 Codex。":!localCodex && results.Any(c=>c.S("client")=="codex" && c.S("status")!="failed")?
                     "请重启客户端，并在 Codex 的 /hooks 中审核事件。":"请重启客户端，按提示允许输入事件。");
         }
         void DisplayLinks(Map[] clients) {
@@ -79,11 +82,15 @@ namespace Coclon {
             } else view.Children.Add(Space(title,27,0,8));
             foreach(var link in links) {
                 bool paired=!link.Yes("discovery") && links.Any(l=>l.S("client")==link.S("client") && l.Yes("allWorkspaces"));
+                bool offer=link.S("client")=="codex" && link.Yes("eventsOnly") && !link.Yes("localSession") && state.M("recent").Yes("available");
                 var lines=Col(One(link.S("name"),15,"ink",true),
-                    One(paired?"资料工具  ·  "+Rights(link):ReminderStatus(link),13,"fade"));
+                    One(paired?"资料工具  ·  "+Rights(link):offer?"可切换为本机读取，无需终端授权":ReminderStatus(link),13,"fade"));
                 var manage=Go("管理",()=>ManageLink(link),"muted","ChevronRight");
                 Id(manage,"manage-"+link.S("id"));
-                view.Children.Add(ListLine(LabelIcon(lines,link.Yes("eventsOnly")?"Bell":"Plug"),manage,13));
+                if(offer){
+                    var local=Go("开启本机读取",LocalCodex,"outline");Id(local,"enable-local-codex");
+                    view.Children.Add(ListLine(LabelIcon(lines,"Bell"),Row(local,manage),13));
+                }else view.Children.Add(ListLine(LabelIcon(lines,link.Yes("eventsOnly")?"Bell":"Plug"),manage,13));
             }
             foreach(var c in found.Where(c=>!links.Any(l=>l.S("client")==c.S("id")))) {
                 string id=c.S("id");
@@ -142,10 +149,11 @@ namespace Coclon {
                 Space(Hint(link.N("lastSeen")>0?link.Time("lastSeen"):"尚未使用。请重启客户端并核对连接是否启用。"),4));
             if(link.Yes("discovery"))dialog.Add(Space(Txt("自动发现",14,"ink",true),13),
                 Space(Hint(ReminderStatus(link)),4));
-            if(link.Yes("discovery") && link.N("lastHook")==0)dialog.Add(Space(Hint(SetupHint(link.S("client"),true)),4));
+            if(link.Yes("localSession"))dialog.Add(Space(Hint("只读新消息，最近一轮在「上一条」中保留 30 分钟。撤销连接会停止读取并清空临时预览。"),4));
+            else if(link.Yes("discovery") && link.N("lastHook")==0)dialog.Add(Space(Hint(SetupHint(link.S("client"),true)),4));
             if(link.S("folder")!="")dialog.Add(Space(Hint(Bundle.Isolated?"临时工作目录":link.S("folder")),4));
             if(link.Yes("canRead") && link.Join("scenes")!="")dialog.Add(Space(Txt("跨项目场景",14,"ink",true),13),Hint(link.Join("scenes")));
-            var detach=new CheckBox{Content="同时移除可可龙添加的配置",IsChecked=true,Visibility=link.Yes("installed")?Visibility.Visible:Visibility.Collapsed};
+            var detach=new CheckBox{Content="同时移除可可龙添加的配置",IsChecked=true,Visibility=link.Yes("installed")&&!link.Yes("localSession")?Visibility.Visible:Visibility.Collapsed};
             dialog.Add(Space(detach,20),Space(Hint("撤销可阻止后续访问。已发送的内容无法收回。"),7));
             string note="已撤销连接";
             var revoke=dialog.ActionButton("撤销连接",async()=>{

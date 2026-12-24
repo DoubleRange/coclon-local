@@ -47,7 +47,7 @@ def invoke(assignment, tool, args):
                             creationflags=subprocess.CREATE_NO_WINDOW)
     assert result.returncode == 0 and not result.stderr
     replies = result.stdout.splitlines()
-    assert len(replies) == 2 and json.loads(replies[0])["result"]["serverInfo"]["version"] == "1.6.1"
+    assert len(replies) == 2 and json.loads(replies[0])["result"]["serverInfo"]["version"] == "1.7.0"
     data = json.loads(replies[-1])["result"]
     assert not data.get("isError")
     return json.loads(data["content"][0]["text"])

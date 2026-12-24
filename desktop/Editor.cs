@@ -137,6 +137,7 @@ namespace Coclon {
             bool concise=routing && row.Yes("titleDerived") && row.S("title").Trim()==row.S("body").Trim();
             var target=row.M("before");
             string title=pending?(targeted?"确认修改":"确认建议"):archived?"已归档":fresh?(draft?"记一笔":"导入资料"):"编辑记录";
+            if(row.Yes("fromRecent"))title="核对内容";
             double compactHeight=(targeted?634:draft?518:files.Length>0?559:516)+(routing?52:0)-(concise?42:0);
             var sheet=new Sheet(this,title,596,compactHeight);
             sheet.MinWidth=Math.Min(518,sheet.Width);
@@ -160,6 +161,11 @@ namespace Coclon {
                 var source=new Sheet(sheet,"查看依据",542,445);
                 source.Add(Heading(proofCount>0?"识别依据":"查看依据"),Space(Hint("仅供本人核对，不会随记录交给 Agent。"),6),Space(ReadOnly(row.S("evidence"),209),15));
                 source.Cancel("关闭");source.ShowDialog();
+            },"BookOpen"));
+            if(row.S("original")!="")tools.Children.Add(Tiny("对照原文",()=>{
+                var win=new Sheet(sheet,"对照原文",555,405);
+                win.Add(Heading(row.Yes("fromReply")?"Agent 回复":"我发的"),Space(ReadOnly(row.S("original"),216),14));
+                win.Cancel("关闭");win.ShowDialog();
             },"BookOpen"));
             if(fresh)sheet.Add(Apart(heading,tools));
             else {
@@ -359,7 +365,7 @@ namespace Coclon {
                     debounce.Stop();debounce.Start();
                 }
             };
-            if(fresh && model!=null && files.Length==0 && row.S("subtype")!="package") {
+            if(fresh && !row.Yes("fromRecent") && model!=null && files.Length==0 && row.S("subtype")!="package") {
                 var modelButton=Go("用模型识别",async()=>{
                     if(sheet.Busy)return;
                     string text=body.Text;

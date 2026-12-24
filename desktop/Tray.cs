@@ -124,6 +124,7 @@ namespace Coclon {
             tray=new Forms.NotifyIcon{Icon=appIcon,Text="可可龙",Visible=true};
             var menu=new Forms.ContextMenuStrip{ShowImageMargin=false};
             menu.Items.Add("打开可可龙",null,delegate{BringBack();});
+            menu.Items.Add("上一条",null,async delegate{BringBack();if(IsEnabled)await Guard(LastMessage);});
             menu.Items.Add("记一笔",null,async delegate{
                 if(!IsEnabled){BringBack();return;}
                 BringBack();await Guard(()=>Edit(null,null));

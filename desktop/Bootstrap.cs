@@ -17,8 +17,8 @@ using Map = System.Collections.Generic.Dictionary<string,object>;
 [assembly: AssemblyTitle("可可龙")]
 [assembly: AssemblyProduct("COCLON Local")]
 [assembly: AssemblyDescription("本机个人资料与技能管理")]
-[assembly: AssemblyVersion("1.6.1.0")]
-[assembly: AssemblyFileVersion("1.6.1.0")]
+[assembly: AssemblyVersion("1.7.0.0")]
+[assembly: AssemblyFileVersion("1.7.0.0")]
 [assembly: System.Runtime.Versioning.TargetFramework(".NETFramework,Version=v4.8",FrameworkDisplayName=".NET Framework 4.8")]
 
 namespace Coclon {

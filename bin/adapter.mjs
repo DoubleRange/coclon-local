@@ -39,14 +39,19 @@ async function hook() {
     event={hook_event_name:submit?'UserPromptSubmit':'Stop',
       ...(event.workspace_roots.length>1?{cursorRoots:event.workspace_roots}:{}),
       cwd:event.workspace_roots[0],session_id:event.conversation_id||event.session_id,
-      prompt:submit?event.prompt:undefined}
+      prompt:submit?event.prompt:undefined,last_assistant_message:submit?undefined:event.last_assistant_message}
     return relay(event)
   }
   if (!['UserPromptSubmit','Stop'].includes(event?.hook_event_name)) return
   if (!statSync(join(home,'library.sqlite')).isFile()) return
   const {createLibrary}=await import('../lib/library.mjs')
   const lib = createLibrary(home)
-  try { lib.capture(key,event) } finally { lib.close() }
+  let recent
+  try { lib.capture(key,event,info=>{recent=info}) } finally { lib.close() }
+  if(recent){
+    const {forwardRecent}=await import('../lib/recent.mjs')
+    forwardRecent(recent,event)
+  }
 }
 try {
   if (mode==='hook') await hook()

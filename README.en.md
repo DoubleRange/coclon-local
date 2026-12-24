@@ -2,7 +2,7 @@
 
 Keep your preferences, reference material and skills on Windows. An agent can suggest a change. You decide what to save, what to edit and which agents can read the result.
 
-**[Download for Windows x64](https://github.com/DoubleRange/coclon-local/releases/download/v1.6.1/coclon-local-1.6.1-windows-x64.zip)** · [Release and checksum](https://github.com/DoubleRange/coclon-local/releases/tag/v1.6.1) · [简体中文](README.md)
+**[Download for Windows x64](https://github.com/DoubleRange/coclon-local/releases/download/v1.7.0/coclon-local-1.7.0-windows-x64.zip)** · [Release and checksum](https://github.com/DoubleRange/coclon-local/releases/tag/v1.7.0) · [简体中文](README.md)
 
 After upgrading, open **连接与项目 → 更新提醒** to update existing reminder-only commands. Review the listed clients and reapprove the updated commands in each client. Tool permissions remain unchanged.
 
@@ -21,9 +21,13 @@ The desktop interface is in Simplified Chinese. The offline rules focus on short
 4. Ask the first agent to use `coclon_propose`. Open **查看建议**, make any edits, review the suggested project, select **已授权 Agent** and check the list of readers and click **确认入库**. The default is **仅自己** (private).
 5. Ask the second agent to query the approved text with `coclon_recall`. Revoking access blocks future reads. It cannot retrieve copies already sent to an agent.
 
+## Last message
+
+Select **上一条** in the sidebar or tray. If local Codex session files are available, enable **开启本机读取** inside COCLON. No hook, terminal permission or MCP tools are required for this mode. It processes new local events while the app runs, with no history backfill. The volatile preview holds one turn for 30 minutes. Only user messages can generate automatic reminders. Choose your text or a final reply and edit locally, or explicitly send just that text to one of two configured endpoints. Review before saving. Existing pending suggestions are independent of the preview. Other event clients require separate opt-in for this feature.
+
 ## Client support
 
-- **Codex, Claude Code, Cursor, Hermes Agent and DeepSeek Harness** have built-in setup, optional input events and removal. Run `codex`, enter `/hooks`, review the COCLON commands for `UserPromptSubmit` and `Stop`, and trust each if appropriate. Restart Codex and open a new conversation. An eligible explicit request to remember something can trigger a private review prompt before the reply arrives. Multi-root Cursor windows support single-turn reminders with an all-project grant. Hermes uses the selected local profile. The DeepSeek Harness user overlay applies to all profiles.
+- **Codex, Claude Code, Cursor, Hermes Agent and DeepSeek Harness** have built-in setup, optional input events and removal. For legacy event commands, run `codex`, enter `/hooks`, review the COCLON commands for `UserPromptSubmit` and `Stop`, and trust each if appropriate. Restart Codex and open a new conversation. An eligible explicit request to remember something can trigger a private review prompt before the reply arrives. Multi-root Cursor windows support single-turn reminders with an all-project grant. Hermes uses the selected local profile. The DeepSeek Harness user overlay applies to all profiles.
 - Tests used real Windows CLIs with isolated profiles. The four new clients used synthetic local model responses. Tests covered approval, recall, undo and removal, including a Claude Code to DeepSeek Harness handoff. Codex tests cover tool and event discovery with separate event replay. [Test scope and versions](docs/client-tests.md)
 - **Other local stdio MCP clients** can use the generated command, arguments and environment. They must call a tool to submit a suggestion. See the [client-specific guide](docs/agents.md).
 

@@ -37,6 +37,18 @@ namespace Coclon {
             var api=Go(model==null?"仅本机":Flat(model.Model,26)+(model.AutoRoute?" · 后台归类":model.Multi?" · 多轮识别":model.Since>0?" · 按需整理":" · 手动使用"),ModelSettings,"muted","ChevronRight");
             Id(api,"configure-model","自定义模型 API");
             view.Children.Add(ListLine(Txt("自定义模型 API"),api));
+            var second=Go(secondModel==null?"添加":ModelLabel(secondModel),()=>ModelSettings(true),"muted","ChevronRight");
+            Id(second,"second-model");
+            view.Children.Add(ListLine(Txt("第二个整理接口"),second));
+            var recentToggle=new CheckBox{IsChecked=state.M("recent").Yes("other"),VerticalAlignment=VerticalAlignment.Center};
+            Id(recentToggle,"recent-events","暂存事件消息");
+            recentToggle.Click+=async delegate{await Guard(async()=>{
+                bool enabled=recentToggle.IsChecked==true;
+                if(enabled && !Confirm(this,"仅接收已授权事件范围内的新输入，以及客户端提供的最终回复。最近一轮只在内存中保留 30 分钟。回复只供手动整理。","暂存其他 Agent 的上一条")){recentToggle.IsChecked=false;return;}
+                await db.Call("toggleRecent",new{enabled,confirm=true});
+                await Reload(true);
+            });};
+            view.Children.Add(ListLine(Col(Txt("暂存其他 Agent 的上一条"),Hint("仅适用于已接入的新版事件，回复视客户端支持而定。")),recentToggle));
             if(rankState=="ready")view.Children.Add(Hint("已启用本机提醒排序。"));
             if(rankState=="error" || (rankState=="missing" && model!=null && model.Multi))
                 view.Children.Add(Hint("本机排序模型不可用。仅提醒明确表达的内容，多轮识别已暂停。"));
@@ -58,7 +70,7 @@ namespace Coclon {
             var folder=Btn("打开文件夹",()=>OpenFolder(Bundle.Home),"muted","FolderOpen");
             view.Children.Add(ListLine(Txt("资料目录"),folder,7));
             var quit=Btn("退出可可龙",Quit,"muted");Id(quit,"quit");
-            var license=Tiny("可可龙  1.6.1",()=>OpenFolder(System.IO.Path.Combine(Bundle.Runtime,"vendor")),"Info");
+            var license=Tiny("可可龙  1.7.0",()=>OpenFolder(System.IO.Path.Combine(Bundle.Runtime,"vendor")),"Info");
             license.ToolTip="查看开源组件许可";
             view.Children.Add(Space(Apart(AtLeft(license),quit),20));
         }

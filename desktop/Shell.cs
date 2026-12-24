@@ -176,7 +176,10 @@ namespace Coclon {
             add.HorizontalContentAlignment=HorizontalAlignment.Stretch;add.Height=40;
             Id(add,"compose","记一笔");
             int gap=shortWindow?6:13;
-            var main=Col(Space(brand,0,0,shortWindow?12:23,10),Space(add,0,0,shortWindow?9:18),Nav("pending","Inbox"),Line(gap,gap),
+            var recent=Go("上一条",LastMessage,"muted","History");
+            recent.HorizontalContentAlignment=HorizontalAlignment.Left;
+            Id(recent,"last-message");
+            var main=Col(Space(brand,0,0,shortWindow?12:23,10),Space(add,0,0,shortWindow?6:12),recent,Nav("pending","Inbox"),Line(gap,gap),
                 Nav("judgment","Notebook"),Nav("memory","LibraryBig"),Nav("skill","PenTool"),
                 Line(gap,gap),Nav("archived","Archive"));
             sidebar.Children.Add(Scroll(main));
@@ -333,7 +336,7 @@ namespace Coclon {
             var writers=state.Rows("links").Where(x=>x.Yes("canPropose")).ToArray();
             bool linked=writers.Length>0;
             bool connected=writers.Any(x=>x.N("lastSeen")>0 || x.N("lastHook")>0);
-            bool needsHooks=writers.Any(x=>x.S("client")=="codex" && x.Yes("installed") && x.Yes("discovery") && x.N("lastHook")==0);
+            bool needsHooks=writers.Any(x=>x.S("client")=="codex" && !x.Yes("localSession") && x.Yes("installed") && x.Yes("discovery") && x.N("lastHook")==0);
             var actions=Row();
             if(!linked)actions.Children.Add(Go("连接 Agent",()=>ShowPage("links"),"main","Plug"));
             else if(!connected)actions.Children.Add(Go("查看连接",()=>ShowPage("links"),"main","Plug"));
@@ -342,7 +345,8 @@ namespace Coclon {
             var note=connected?"新建议会留在这里。关闭主窗口后，可可龙仍在托盘中运行。":
                 linked?"重启客户端后，连接状态会自动更新。":
                 "接入 Agent 后，新的建议会在这里等你确认。\n你也可以随时记下自己的想法。";
-            if(needsHooks)note+="\n在终端运行 codex，再输入 /hooks，审核输入与结束事件。";
+            if(needsHooks)note+=state.M("recent").Yes("available")?"\n点「上一条」可直接开启本机读取。":"\n在终端运行 codex，再输入 /hooks，审核输入与结束事件。";
+            if(!connected && state.M("recent").Yes("enabled"))note="本机读取已开启，等待 Codex 的新消息。";
             var center=Empty(linked&&!connected?"Plug":"Inbox",lead,note,actions);
             view.Children.Add(center);
             view.Children.Add(Line(Height<640?39:Math.Max(76,(Height-454)*0.46),19));

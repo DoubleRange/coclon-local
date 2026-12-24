@@ -8,15 +8,32 @@ import { configuration } from '../lib/connection-config.mjs'
 import { compare } from '../ui/compare.mjs'
 import { details,installClient,detachClient,updateReminders } from '../lib/clients.mjs'
 import { detectClients,enableReminders } from '../lib/detect.mjs'
+import {desktopRecent} from '../lib/recent.mjs'
 
 const home = process.argv[2]
 if (!home || !isAbsolute(home)) process.exit(2)
 const lib = createLibrary(home)
 const ranking = reminderEngine(home,lib.owner)
+const recent=desktopRecent(home,lib)
 let pending
 function dispatch(op,args) {
   if(op==='detectClients')return {clients:detectClients(home)}
-  if(op==='enableReminders')return enableReminders(home,lib.owner,args)
+  if(op==='recent')return recent.read(args?.refresh!==false)
+  if(op==='clearRecent')return recent.clear(args.id)
+  if(op==='localCodex')return recent.enable(args.confirm)
+  if(op==='toggleRecent')return recent.toggle(args)
+  if(op==='revoke'){const result=lib.owner(op,args);recent.revoked(args.id);return result}
+  if(op==='state')return {...lib.owner(op),recent:recent.status()}
+  if(op==='enableReminders'){
+    if(args?.localCodex===true && args.confirm===true && args.ids?.includes('codex')){
+      const ids=args.ids.filter(id=>id!=='codex')
+      const {results}=ids.length?enableReminders(home,lib.owner,{...args,ids}):{results:[]}
+      try{recent.enable(true);results.push({client:'codex',name:'Codex',status:'local'})}
+      catch(e){results.push({client:'codex',name:'Codex',status:'failed',error:e.statusCode?e.message:'请检查本机会话目录。'})}
+      return {results}
+    }
+    return enableReminders(home,lib.owner,args)
+  }
   if(op==='updateReminders')return updateReminders(home,lib.owner,args)
   if (op==='compare') return compare(args.before,args.after)
   if (op==='cancelSetup') {pending=undefined;return {}}
@@ -34,7 +51,7 @@ function dispatch(op,args) {
     if(receipt && receipt.id===args.id)detachClient(home,receipt)
     return {ok:true}
   }
-  if(['rememberSetup','setup'].includes(op))throw new Error()
+  if(['rememberSetup','setup','recentPipe','recentToggle'].includes(op))throw new Error()
   return lib.owner(op,args)
 }
 const lines = createInterface({input:process.stdin,crlfDelay:Infinity,terminal:false})
@@ -65,5 +82,6 @@ try {
   }
 } finally {
   ranking.stop()
+  recent.close()
   try{lib.owner('semanticMode',{since:0})}finally{lib.close()}
 }

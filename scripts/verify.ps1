@@ -25,6 +25,8 @@ try {
     if($LASTEXITCODE -ne 0){throw 'Desktop SDK failed'}
     & node --disable-warning=ExperimentalWarning scripts/check-codex.mjs $codexPath 2>&1 | Tee-Object (Join-Path $check 'codex.log')
     if($LASTEXITCODE -ne 0){throw 'Discovery failed'}
+    & node --disable-warning=ExperimentalWarning scripts/check-codex-local.mjs $codexPath 2>&1 | Tee-Object (Join-Path $check 'codex-local.log')
+    if($LASTEXITCODE -ne 0){throw 'Codex local reminder failed'}
     & node --disable-warning=ExperimentalWarning scripts/benchmark.mjs
     if($LASTEXITCODE -ne 0){throw 'Benchmark failed'}
     & ./scripts/check-ui.ps1 -Packed -Timeout 105 | Select-Object -Last 8
