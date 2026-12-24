@@ -1,6 +1,6 @@
 import { readFileSync, writeFileSync, mkdirSync } from 'node:fs'
 import { createHash } from 'node:crypto'
-import { fromPrompt,subtypes } from '../lib/classify.mjs'
+import { fromPrompt,subtypes,guessScene,personalTypes } from '../lib/classify.mjs'
 const files = process.argv.slice(2)
 const sets = files.length ? files : ['experience-v1','experience-holdout','experience-final','experience-audit','experience-independent']
 let positive=0,negative=0,fp=0,hit=0,types=0,scenes=0
@@ -13,7 +13,10 @@ for (const file of sets) {
     const [type,scene,text]=line.split('|')
     if(!text || !type || !scene) throw new Error('不完整的样本')
     const result=fromPrompt(text)
-    const actual=result?.subtype||'-', context=result?.scenes.join('、')||'-'
+    // This fixed suite measures the historical *topic* signal, not the
+    // model's open-ended scene selection. See decisions.test.mjs for that.
+    const actual=result?.subtype||'-'
+    const context=result && !personalTypes.includes(actual) && actual!=='decision' ? guessScene(result.body)||'-' : '-'
     if(type==='-') {
       negative++
       if(result)fp++

@@ -37,8 +37,12 @@ namespace Coclon {
             }
             return Fold("参考文件（"+files.Length+"）",list,false,"Paperclip");
         }
+        bool KnownScene(string name){
+            return state.A("scenes").Any(s=>String.Equals(s.ToString().Normalize(System.Text.NormalizationForm.FormKC).Trim(),name.Normalize(System.Text.NormalizationForm.FormKC).Trim(),StringComparison.OrdinalIgnoreCase));
+        }
         FrameworkElement SceneField(TextBox input,string label) {
             var pick=Tiny("选择",null,"ChevronDown","accent");
+            pick.IsEnabled=state.A("scenes").Length>0;
             var menu=new ContextMenu{MaxHeight=312,Background=B("paper")};
             pick.Click+=delegate{
                 menu.Items.Clear();
@@ -139,6 +143,7 @@ namespace Coclon {
             string title=pending?(targeted?"确认修改":"确认建议"):archived?"已归档":fresh?(draft?"记一笔":"导入资料"):"编辑记录";
             if(row.Yes("fromRecent"))title="核对内容";
             double compactHeight=(targeted?634:draft?518:files.Length>0?559:516)+(routing?52:0)-(concise?42:0);
+            if(row.Yes("modelAssisted") && !concise)compactHeight-=32;
             var sheet=new Sheet(this,title,596,compactHeight);
             sheet.MinWidth=Math.Min(518,sheet.Width);
             var heading=Heading(title,25);
@@ -185,7 +190,7 @@ namespace Coclon {
                 .SelectMany(type=>state.M("subtypes").M(type).Select(entry=>new Choice(type+"/"+entry.Key,Kind(type)+"  ·  "+entry.Value))).ToArray();
             var typeBox=Select(choices,k+"/"+initial);
             var body=Input(row.S("body"),draft?"写下想留下的内容，或粘贴一段资料…":"填写正文",2097152,true);
-            body.Height=draft?234:164;body.FontSize=16;TextBlock.SetLineHeight(body,28);
+            body.Height=draft?234:row.Yes("modelAssisted")?132:164;body.FontSize=16;TextBlock.SetLineHeight(body,28);
             if(draft)body.Padding=new Thickness(14,12,14,12);
             var name=Input(row.S("title"),"标题，可留空自动生成",300);
             name.ToolTipOpening+=delegate{name.ToolTip=name.Text;};
@@ -248,7 +253,14 @@ namespace Coclon {
                 routeControl=Space(AtLeft(Row(Space(IconOf("Folder",16,"pine"),0,9),folder,Space(reasonText,0,0,0,10))),10);
                 sheet.Add(routeControl);
             }
-            sheet.Add(Space(Apart(AtLeft(adjust),scopeBox),routing?7:15),Space(hint,6));
+            var placeLabel=One("",14,"pine",true);
+            placeLabel.MaxWidth=364;placeLabel.HorizontalAlignment=HorizontalAlignment.Left;
+            Id(placeLabel,"scene-proposal","场景建议");
+            var clearTag=Tiny("不加场景",()=>{context.Text="";});
+            Id(clearTag,"scene-clear","不加场景");
+            clearTag.IsEnabled=!archived && !stale;
+            var placement=Apart(placeLabel,clearTag);
+            sheet.Add(Space(Apart(AtLeft(adjust),scopeBox),routing?7:15),Space(placement,5),Space(hint,6));
             if(!fresh && !routing)folder.IsEnabled=false;
             var container=routing?new Border():Field("所属项目",folder);
             var conditions=Pair(Field("适用条件",when),Field("例外关键词",except),1.15,1);
@@ -283,8 +295,12 @@ namespace Coclon {
             Func<string> scope=()=>personal()?"private":KeyOf(access);
             Action explain=()=>{
                 string categoryName=Subtype(KeyOf(typeBox).Split('/')[0],subtype());
-                summary.Text=(draft && preset==null && body.Text=="" && !setType)?"自动识别类别和场景":categoryName+
-                    (personal()||context.Text.Trim()==""?"":"  ·  "+context.Text);
+                var tags=Tags(context.Text);
+                placement.Visibility=personal()||tags.Length==0?Visibility.Collapsed:Visibility.Visible;
+                var labels=tags.Select(s=>(KnownScene(s)?"沿用 · ":"新建 · ")+s).ToArray();
+                string label=String.Join("　",labels);
+                placeLabel.Text=label;placeLabel.ToolTip=label+"（确认保存后生效）";
+                summary.Text=(draft && preset==null && body.Text=="" && !setType)?"调整类别和场景":categoryName+(personal()?"":"  ·  调整场景");
                 if(!personal() && (when.Text.Trim()!="" || except.Text.Trim()!=""))summary.Text+="  ·  有条件";
                 adjust.ToolTip=summary.Text+"  ·  点击调整";
                 lockIcon.Visibility=scope()=="private"?Visibility.Visible:Visibility.Collapsed;
@@ -365,30 +381,38 @@ namespace Coclon {
                     debounce.Stop();debounce.Start();
                 }
             };
-            if(fresh && !row.Yes("fromRecent") && model!=null && files.Length==0 && row.S("subtype")!="package") {
-                var modelButton=Go("用模型识别",async()=>{
+            if(!archived && !stale && model!=null && !row.Yes("fromRecent") && (fresh || (pending && !row.Yes("modelAssisted") && !personal()))) {
+                bool tagsOnly=!fresh || files.Length!=0 || row.S("subtype")=="package";
+                var modelButton=Go(tagsOnly?"判断场景":"用模型识别",async()=>{
                     if(sheet.Busy)return;
                     string text=body.Text;
                     if(String.IsNullOrWhiteSpace(text)){sheet.Fail("请先输入内容。");return;}
                     var policy=await db.Call("modelAllowed",new{body=text});
                     if(!policy.Yes("allowed")){sheet.Fail("内容包含敏感信息、拒绝记录的表达或超过 16000 字，请使用本机识别。");return;}
-                    if(!Confirm(sheet,"将当前正文发送给 "+model.Host+" 的 "+model.Model+" 识别。不会发送附件、备注或其他记录。","用自己的模型识别"))return;
+                    var matches=await db.Call("sceneChoices",new{body=text});
+                    if(!Confirm(sheet,"将当前正文发送给 "+model.Host+" 的 "+model.Model+"。"+Disclosure(matches)+"不发送附件、备注和其他记录。","判断类别与场景"))return;
                     sheet.Busy=true;sheet.Footer.IsEnabled=sheet.Leading.IsEnabled=false;
                     sheet.Body.IsEnabled=false;sheet.Error.Visibility=Visibility.Collapsed;
                     try {
-                        var answer=await model.Recognize(text);
+                        var answer=await model.Tag(text,matches.A("names"),System.Threading.CancellationToken.None);
                         var proposed=await db.Call("modelResult",new{body=text,result=answer});
+                        if(tagsOnly){
+                            context.Text=proposed.Join("scenes");setScene=true;dirty=true;
+                            if(context.Text=="")sheet.Fail("暂时没有合适的场景，可以直接保存或手动填写。");
+                            refreshType();return;
+                        }
                         int pos=Array.FindIndex(choices,c=>c.Key==proposed.S("kind")+"/"+proposed.S("subtype"));
                         if(pos<0)return;
                         typeBox.SelectedIndex=pos;setType=setScene=true;
                         context.Text=proposed.Join("scenes");name.Text=proposed.S("title");
                         followBody=true;derivedFrom=text;
                         access.SelectedIndex=0;refreshType();
-                        if(draft && advance.Visibility!=Visibility.Visible)expand();
+                        if(context.Text=="" && !personal())sheet.Fail("暂时没有合适的场景，可手动调整。");
                         dirty=true;
                     } catch(Exception ex){sheet.Fail(Entry.FailText(ex)+" 已保留本机结果。");}
                     finally {sheet.Busy=false;sheet.Footer.IsEnabled=sheet.Leading.IsEnabled=sheet.Body.IsEnabled=true;}
                 },"plain","Sparkles");
+                Id(modelButton,"tag-with-model");
                 tools.Children.Insert(draft?1:0,modelButton);
             }
             Map saved=null;

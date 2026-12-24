@@ -106,10 +106,10 @@ namespace Coclon {
                 if(!exiting){e.Cancel=true;Hide();AfterHide();}
             };
         }
-        public async Task Start() {
+        public async Task Start(Map initial) {
             ReadModel();
             await ResetSemantic();
-            await ShowPage("pending");
+            await Reload(false,initial);
             StartTray();
             Content=workspace;ready=true;
             if(!IsVisible)AfterHide();
@@ -190,11 +190,11 @@ namespace Coclon {
             page=key;offset=0;filtersOpen=false;
             await Reload();
         }
-        async Task Reload(bool keepScroll=false) {
+        async Task Reload(bool keepScroll=false,Map initial=null) {
             long id=++epoch;
             typing.Stop();
             double before=keepScroll?scroll.VerticalOffset:0;
-            var latest=await db.Call("state");
+            var latest=initial??await db.Call("state");
             if(id!=epoch || exiting)return;
             var clients=page=="links"?await db.Call("detectClients"):null;
             if(id!=epoch || exiting)return;

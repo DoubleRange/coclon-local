@@ -63,6 +63,10 @@ try {
     try {
       const {op,args} = JSON.parse(line)
       let value = op==='rankTick'?await ranking.poll(args||{}):dispatch(op,args||{})
+      if(op==='sceneChoices'||(op==='judgeJob'&&value.id)){
+        const body=op==='judgeJob'?value.body:args.body
+        value.names=await ranking.related(body,value.names)
+      }
       if (op==='connect') {
         pending=undefined
         try {
@@ -83,5 +87,5 @@ try {
 } finally {
   ranking.stop()
   recent.close()
-  try{lib.owner('semanticMode',{since:0})}finally{lib.close()}
+  try{lib.owner('semanticMode',{since:0});lib.owner('judgeMode',{since:0,closing:true})}finally{lib.close()}
 }

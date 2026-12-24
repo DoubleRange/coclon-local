@@ -11,7 +11,7 @@ namespace Coclon {
         const string CodexNotice="读取本机 Codex 会话里从现在起新增的输入和最终回复。只在可可龙运行时读取，不回扫历史。\n\n最近一轮在内存中保留 30 分钟。只有你的输入会触发待确认建议。回复只供手动查看和整理。";
         async Task LocalCodex() {
             bool replacing=state.Rows("links").Any(l=>l.S("client")=="codex" && l.Yes("eventsOnly") && !l.Yes("localSession"));
-            if(!Confirm(this,CodexNotice+(replacing?"\n\n同时移除可可龙写入的旧 Codex 提醒命令。":""),"开启本机读取"))return;
+            if(!Confirm(this,CodexNotice+(model!=null && model.JudgeSince>0?"\n\n符合条件的新输入（含个人自述）及相关场景名将发给 "+model.Host+" 判断是否提醒。":"")+(replacing?"\n\n同时移除可可龙写入的旧 Codex 提醒命令。":""),"开启本机读取"))return;
             await db.Call("localCodex",new{confirm=true});
             await Reload(true);Say("已开启，下一条新消息会出现在「上一条」");
         }
@@ -80,7 +80,7 @@ namespace Coclon {
             var models=Select(services.Select((s,i)=>new Choice(i.ToString(),ModelLabel(s))),"0");
             Id(models,"recent-model");
             models.Width=188;
-            var policy=Hint(services.Length>0?"只发送上框文字，可先删改。":"可直接编辑，或在设置中添加模型接口。");
+            var policy=Hint(services.Length>0?"可先删改，发送前核对候选场景。":"可直接编辑，或在设置中添加模型接口。");
             sheet.Add(Apart(title,info),Space(tabs,13),Line(3,12),box,
                 Space(services.Length>1?(FrameworkElement)Apart(policy,models):policy,12));
             bool settings=false,cleared=false;
@@ -102,10 +102,11 @@ namespace Coclon {
                 if(!(await db.Call("modelAllowed",new{body=text})).Yes("allowed")){
                     sheet.Fail("请先去掉敏感信息、路径或拒绝记录的内容，并保留 1 至 16000 字。");return;
                 }
-                if(!Confirm(sheet,"仅将上框文字发送给 "+service.Host+" 的 "+service.Model+"。其他消息不会发送。整理后由你核对，可能产生费用。","确认发送给 "+ModelLabel(service)))return;
+                var matches=await db.Call("sceneChoices",new{body=text});
+                if(!Confirm(sheet,"将上框文字发送给 "+service.Host+" 的 "+service.Model+"。"+Disclosure(matches)+"不带其他消息，可能产生费用。","确认发送给 "+ModelLabel(service)))return;
                 string prior=policy.Text;policy.Text="正在整理，请稍候…";
                 try{
-                    var result=await service.Summarize(text,answer,CancellationToken.None);
+                    var result=await service.Organize(text,answer,matches.A("names"),CancellationToken.None);
                     draft=await db.Call("recentDraft",new{body=text,reply=answer,result});
                     sheet.Done();
                 }finally{policy.Text=prior;}

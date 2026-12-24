@@ -31,7 +31,7 @@ const control=points([
   ['project inference leaves visibility private','change project and approve independently'],
   ['C3 confirmed scope reaches another process','C8 review undo'],
   ['personal records kept apart from scene projects','past inputs and personal material stay local'],
-  ['file title and scene recognition','Word body only and automatic classification'],
+  ['file title without invented scenes','Word body classified without preset scenes'],
   ['offline default','manual mode makes no auto call','model cannot rewrite, approve or share','local fallback keeps candidate after API failure']
 ])
 const {positive,negative,score:recognition}=JSON.parse(read('measure.json'))

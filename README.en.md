@@ -2,7 +2,7 @@
 
 Keep your preferences, reference material and skills on Windows. An agent can suggest a change. You decide what to save, what to edit and which agents can read the result.
 
-**[Download for Windows x64](https://github.com/DoubleRange/coclon-local/releases/download/v1.7.0/coclon-local-1.7.0-windows-x64.zip)** · [Release and checksum](https://github.com/DoubleRange/coclon-local/releases/tag/v1.7.0) · [简体中文](README.md)
+**[Download for Windows x64](https://github.com/DoubleRange/coclon-local/releases/download/v1.8.0/coclon-local-1.8.0-windows-x64.zip)** · [Release and checksum](https://github.com/DoubleRange/coclon-local/releases/tag/v1.8.0) · [简体中文](README.md)
 
 After upgrading, open **连接与项目 → 更新提醒** to update existing reminder-only commands. Review the listed clients and reapprove the updated commands in each client. Tool permissions remain unchanged.
 
@@ -23,7 +23,7 @@ The desktop interface is in Simplified Chinese. The offline rules focus on short
 
 ## Last message
 
-Select **上一条** in the sidebar or tray. If local Codex session files are available, enable **开启本机读取** inside COCLON. No hook, terminal permission or MCP tools are required for this mode. It processes new local events while the app runs, with no history backfill. The volatile preview holds one turn for 30 minutes. Only user messages can generate automatic reminders. Choose your text or a final reply and edit locally, or explicitly send just that text to one of two configured endpoints. Review before saving. Existing pending suggestions are independent of the preview. Other event clients require separate opt-in for this feature.
+Select **上一条** in the sidebar or tray. If local Codex session files are available, enable **开启本机读取** inside COCLON. No hook, terminal permission or MCP tools are required for this mode. It processes new local events while the app runs, with no history backfill. The volatile preview holds one turn for 30 minutes. Only user messages can generate automatic reminders. Choose your text or a final reply and edit locally, or send the selected text and the candidate scene names shown for confirmation to one of two configured endpoints. Review before saving. Existing pending suggestions are independent of the preview. Other event clients require separate opt-in for this feature.
 
 ## Client support
 
@@ -38,6 +38,12 @@ Project matching uses the local working directory and the submitted text. Option
 ## Review local agent skills
 
 Open **技能** to see existing skills from supported local directories. Select **查看** to read the original `SKILL.md` and optionally choose text references. Only **确认导入** adds a private copy. Changes require a new review. Share a saved copy separately if another agent should read it. No skill code is executed. Local discovery uses file metadata, runs independently of conversation hooks and model APIs, and can be disabled under **设置 → 发现本机技能**.
+
+## Optional model decisions and flexible scenes
+
+With **先由模型判断是否提醒和适用场景** enabled under model settings, the primary provider decides whether to suggest an entry before a reminder appears. Each eligible new user snippet (up to 1,400 UTF-16 units, including personal statements and ordinary requests) may be sent automatically with up to eight relevant scene names from confirmed records. Replies, attachments, other records and directory metadata are excluded. Filters can miss sensitive data. Providers may retain requests or charge for them. Pausing notifications does not stop requests. Turn off the option and save, or quit the desktop app.
+
+The reviewer can reuse, create, edit or remove a scene. No fixed scene menu is seeded. The original excerpt is kept for review. Skipped inputs and failed requests do not create proposals. A proposed label enters the active scene list only upon approval. Personal records have no scenes. This option is separate from the local-first reminder modes below.
 
 ## Privacy and development
 

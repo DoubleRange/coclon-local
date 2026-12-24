@@ -56,7 +56,7 @@ test('offline extractor keeps only strong first-person signals and never runs on
     '请记住：我的手机号是 13812345678','请记住：C:\\books\\私人资料','我以后要用的密码在这里',
   ]) assert.equal(fromPrompt(text),null,text)
   assert.equal(classify('这次先用第二版声音').subtype,'decision')
-  assert.deepEqual(classify('论文审稿时，我喜欢先看论证的完整性。').scenes,['学术研究'])
+  assert.deepEqual(classify('论文审稿时，我喜欢先看论证的完整性。').scenes,[])
 })
 
 test('desktop storage isolates private and personal content from every link and legacy client',t=>{

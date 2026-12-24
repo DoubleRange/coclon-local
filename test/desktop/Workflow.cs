@@ -314,14 +314,14 @@ namespace Coclon {
             string note=Path.Combine(parent,"说明.md");
             File.WriteAllText(note,"---\ntitle: 会议资料\n---\n这一期会议需要准备两份资料。\n",new UTF8Encoding(false));
             material=ReadMaterial(note,new string[0]);await IdentifyMaterial(material);
-            Checks.Assert(material.S("title")=="会议资料" && material.S("subtype")=="reference" && material.Join("scenes")=="工作沟通","file title and scene recognition");
+            Checks.Assert(material.S("title")=="会议资料" && material.S("subtype")=="reference" && material.A("scenes").Length==0,"file title without invented scenes");
             string doc=Path.Combine(parent,"短片.docx");
             using(var zip=ZipFile.Open(doc,ZipArchiveMode.Create))
             using(var writer=new StreamWriter(zip.CreateEntry("word/document.xml").Open())){
                 writer.Write("<w:document xmlns:w='urn:test'><w:body><w:p><w:r><w:t>我偏好短片中的自然光。</w:t></w:r></w:p></w:body></w:document>");
             }
             material=ReadMaterial(doc,new string[0]);await IdentifyMaterial(material);
-            Checks.Assert(material.S("body")=="我偏好短片中的自然光。" && material.S("subtype")=="taste" && material.Join("scenes")=="视频创作","Word body only and automatic classification");
+            Checks.Assert(material.S("body")=="我偏好短片中的自然光。" && material.S("subtype")=="taste" && material.A("scenes").Length==0,"Word body classified without preset scenes");
             string large=new string('龙',5000)+" 😀\n尾行内容";
             material=new Map{{"kind","memory"},{"subtype","note"},{"title",new string('A',260)},{"body",large}};
             Inspect("导入资料",async sheet=>{

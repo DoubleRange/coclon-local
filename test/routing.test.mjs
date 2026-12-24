@@ -136,7 +136,7 @@ test('an explicit project survives missing model fields without turning generic 
   owner('modelApply',{...job,result:{subtype:'preference',scenes:[],title:'数据来源',project:''}})
   const draft=owner('detail',row)
   assert.equal(draft.suggestedProject,'晨星调研')
-  assert.deepEqual(draft.scenes,['学术研究'])
+  assert.deepEqual(draft.scenes,[])
   assert.equal(draft.projectId,inbox)
   for(const name of ['不同','每个','这两个','我们负责的','甲方和乙方','其他','某个']){
     const route=routeProject([],inbox,{body:'以后参与'+name+'项目时请留底稿。'})

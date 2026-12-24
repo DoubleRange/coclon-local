@@ -17,8 +17,8 @@ using Map = System.Collections.Generic.Dictionary<string,object>;
 [assembly: AssemblyTitle("可可龙")]
 [assembly: AssemblyProduct("COCLON Local")]
 [assembly: AssemblyDescription("本机个人资料与技能管理")]
-[assembly: AssemblyVersion("1.7.0.0")]
-[assembly: AssemblyFileVersion("1.7.0.0")]
+[assembly: AssemblyVersion("1.8.0.0")]
+[assembly: AssemblyFileVersion("1.8.0.0")]
 [assembly: System.Runtime.Versioning.TargetFramework(".NETFramework,Version=v4.8",FrameworkDisplayName=".NET Framework 4.8")]
 
 namespace Coclon {
@@ -184,7 +184,7 @@ namespace Coclon {
 #endif
             var app=new Application {ShutdownMode=ShutdownMode.OnExplicitShutdown};
             Bridge bridge=null;
-            Task prepare=null;
+            Task<Map> prepare=null;
             try {
                 if(!Bundle.Isolated) {
                     string id=@"Local\CoclonLocal_1_"+System.Security.Principal.WindowsIdentity.GetCurrent().User.Value;
@@ -193,7 +193,13 @@ namespace Coclon {
                     if(!locked) {wake.Set(); return 0;}
                 }
                 bridge=new Bridge();
-                prepare=Task.Run(()=>{Bundle.Prepare();bridge.Start();});
+                // Warm up the bridge and deserialize the first snapshot while WPF
+                // creates the shell. The compose action remains disabled until
+                // the owner modes and first page are ready.
+                prepare=Task.Run(async ()=>{
+                    Bundle.Prepare();bridge.Start();
+                    return await bridge.Call("state").ConfigureAwait(false);
+                });
                 using(var stream=Bundle.Resource("theme")) app.Resources=(ResourceDictionary)System.Windows.Markup.XamlReader.Load(stream);
                 app.DispatcherUnhandledException+=delegate(object sender,DispatcherUnhandledExceptionEventArgs e) {
 #if CHECK
@@ -219,8 +225,7 @@ namespace Coclon {
 #else
                         shell.BringBack();
 #endif
-                        await prepare;
-                        await shell.Start();
+                        await shell.Start(await prepare);
 #if CHECK
                         await Checks.Run(shell,bridge,args);
 #endif

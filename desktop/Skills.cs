@@ -73,14 +73,33 @@ namespace Coclon {
                 refs.Children.Add(Attachments(next.Rows("files"),sheet));
                 refs.Children.Add(AtLeft(Tiny("移除参考文件",()=>{material["files"]=new Map[0];refs.Children.Clear();})));
             },"muted","Paperclip");
+            var scenes=Input("","可留空",860);
+            var tagStatus=Hint("");
+            scenes.TextChanged+=delegate{
+                tagStatus.Text=String.Join("　",Tags(scenes.Text).Select(s=>(KnownScene(s)?"沿用 · ":"新建 · ")+s));
+            };
+            var tag=Go("判断场景",async()=>{
+                string body=material.S("body");
+                if(!(await db.Call("modelAllowed",new{body})).Yes("allowed")){sheet.Fail("正文过长或包含隐私信息，请手动选择场景。");return;}
+                var matches=await db.Call("sceneChoices",new{body});
+                if(!Confirm(sheet,"将当前 SKILL.md 正文发送给 "+model.Host+" 判断场景。"+Disclosure(matches)+"不发送附件。","判断场景"))return;
+                sheet.Busy=true;sheet.Body.IsEnabled=sheet.Footer.IsEnabled=false;
+                try{
+                    var result=await model.Tag(body,matches.A("names"),System.Threading.CancellationToken.None);
+                    var next=await db.Call("modelResult",new{body,result});
+                    scenes.Text=next.Join("scenes");
+                    if(scenes.Text=="")tagStatus.Text="未建议场景，可直接导入。";
+                }finally{sheet.Busy=false;sheet.Body.IsEnabled=sheet.Footer.IsEnabled=true;}
+            },"plain","Sparkles");
+            if(model==null)tag.Visibility=Visibility.Collapsed;
             sheet.Add(Apart(Heading("导入技能",24),Hint(entry.S("source"))),
                 Space(title,20,0,9),main,Space(Apart(AtLeft(attach),Row(Space(IconOf("LockKeyhole",15,"pine"),0,7),One("仅自己",14,"pine"))),10),
-                refs,Space(Hint(entry.Yes("updated")?"将保留原记录，更新内容另存为私有副本。":"只保存预览的文本，不执行脚本。"),5));
+                refs,Fold("适用场景",Col(SceneField(scenes,"选择或输入场景"),Apart(tagStatus,tag))),Space(Hint(entry.Yes("updated")?"将保留原记录，更新内容另存为私有副本。":"只保存预览的文本，不执行脚本。"),5));
             sheet.Cancel("取消");
             Map saved=null;
             var confirm=sheet.ActionButton("确认导入",async()=>{
                 saved=await db.Call("importSkill",new{id=entry.S("id"),stamp=entry.S("stamp"),confirm=true,
-                    title=material.S("title"),body=material.S("body"),files=material.Rows("files")});
+                    title=material.S("title"),body=material.S("body"),files=material.Rows("files"),scenes=Tags(scenes.Text)});
                 sheet.Done();
             },"main","Check");
             Id(confirm,"confirm-import");

@@ -64,7 +64,7 @@ test('a follow-up request is outside the proposed quote, but refusal and sensiti
   assert.equal(candidate.body,start)
   assert.equal(candidate.evidence,start)
   assert.equal(candidate.subtype,'taste')
-  assert.deepEqual(candidate.scenes,['产品设计'])
+  assert.deepEqual(candidate.scenes,[])
   assert.equal(owner('modelJob',{since}).body,start)
   assert.equal(capture(start+'。'+tail+'，这句话别归档。'),false)
   assert.equal(capture(start+'。'+tail+'，验证码是 123000。'),false)

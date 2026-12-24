@@ -17,7 +17,7 @@ test('standing request inside a task keeps its qualifier and translation format,
   const input=example+'另外，帮我整理会议日程。'
   const v=fromPrompt(input)
   assert.equal(v.subtype,'preference')
-  assert.deepEqual(v.scenes,['学术研究'])
+  assert.deepEqual(v.scenes,[])
   assert.equal(v.body,'我只关注近两年的研究，以后查论文时列出关键论文，并把每篇摘要翻译成中文附上')
   assert.equal(promptFragment(input),'请注意我只关注近两年的研究，然后你记住以后查论文时列出关键论文，并把每篇摘要翻译成中文附上')
   assert.ok(explicitReminder(promptFragment(input)))
