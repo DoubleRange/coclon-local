@@ -4,6 +4,7 @@ import json
 import os
 from pathlib import Path
 import tempfile
+import time
 from unittest.mock import Mock, patch
 
 
@@ -40,10 +41,15 @@ def verify(home):
         PluginDispatchMixin._invoke_hook_callback(hooks[event], {**payload, **fields})
 
     with patch.object(plugin.subprocess, "run") as run:
+        start = time.time_ns() // 1_000_000
         invoke()
         invoke("post_llm_call")
+        end = time.time_ns() // 1_000_000
+        plugin._worker.submit(lambda: None).result(timeout=3)
+        payloads = [json.loads(call.kwargs["input"]) for call in run.call_args_list]
+        assert all(start <= event.pop("observedAt") <= end for event in payloads)
         base = {"session_id": "local", "cwd": str(project.resolve())}
-        assert [json.loads(call.kwargs["input"]) for call in run.call_args_list] == [
+        assert payloads == [
             dict(base, hook_event_name="UserPromptSubmit", prompt="current"),
             dict(base, hook_event_name="Stop"),
         ]
@@ -71,6 +77,7 @@ def verify(home):
         config.unlink()
         invoke()
         invoke("post_llm_call")
+        plugin._worker.submit(lambda: None).result(timeout=3)
         run.assert_not_called()
     print("PASS upstream dispatch omitted history, responses, delegated turns, subprocesses and detached hooks")
 

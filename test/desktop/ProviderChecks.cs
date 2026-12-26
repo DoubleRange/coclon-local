@@ -22,7 +22,7 @@ namespace Coclon {
         readonly JavaScriptSerializer json=new JavaScriptSerializer();
         public ProviderCheck(){server.Start(1);}
         public void Dispose(){server.Stop();}
-        public Task Serve(int status=200,bool response=false,bool valid=true,bool semantic=false,string sceneName=null){
+        public Task Serve(int status=200,bool response=false,bool valid=true,bool semantic=false,string sceneName=null,string document=null){
             return Task.Run(async ()=>{
                 using(var socket=await server.AcceptTcpClientAsync())using(var stream=socket.GetStream()){
                     Requests++;
@@ -45,6 +45,7 @@ namespace Coclon {
                     string annotation=json.Serialize(new{title="模型识别的标题",subtype="taste",scenes=new[]{"视频创作"},scope="project",command="not-executed",body="此改写不能生效"});
                     if(semantic)annotation=json.Serialize(new{action="suggest",subtype="taste",scene="产品设计",topic="界面信息密度",title="界面保持简洁",body="我偏好界面只保留主要操作，把低频选项折叠起来。",indices=new[]{1,2,3},scope="agents",evidence="forged"});
                     if(sceneName!=null)annotation=json.Serialize(new{subtype="preference",title="补充实验的回复顺序",body="不要采用这个改写",scenes=new[]{sceneName},scope="agents"});
+                    if(document!=null)annotation=json.Serialize(new{action="update",body=document,scope="project",targetId="bad",evidence="made up"});
                     string payload=response?json.Serialize(new{output=new[]{new{type="message",content=new[]{new{type="output_text",text=annotation}}}}}):
                         json.Serialize(new{choices=new[]{new{message=new{content=annotation}}}});
                     if(!valid)payload="<html>invalid</html>";
@@ -71,6 +72,7 @@ namespace Coclon {
                 string password="qa-secret-never-persist-in-clear";
                 var replying=local.Serve();
                 Inspect("自定义模型 API",async sheet=>{
+                    Checks.Press(Checks.Find<Button>(sheet,"model-more"));
                     var auto=Checks.Find<CheckBox>(sheet,"model-automatic");
                     var multi=Checks.Find<CheckBox>(sheet,"model-multi");
                     Checks.Assert(!multi.IsEnabled && multi.IsChecked==false,"multi-turn opt-in off by default");
@@ -94,6 +96,17 @@ namespace Coclon {
                 bool denied=false;
                 try{model.Changed("https://example.invalid/v1","another","",false);}catch(InvalidOperationException){denied=true;}
                 Checks.Assert(denied,"secret cannot follow changed endpoint");
+                foreach(bool responses in new[]{false,true}){
+                    var custom=new LocalModel(local.Address+(responses?"/responses":""),"mock/model",password);
+                    var writing=local.Serve(response:responses,document:"整合后的两句话。");
+                    var revision=await custom.Revise("旧正文。","新输入。",System.Threading.CancellationToken.None);
+                    await writing;
+                    var sent=(Map)testJson.DeserializeObject(local.Sent);
+                    var data=(Map)testJson.DeserializeObject(responses?sent.S("input"):sent.Rows("messages")[1].S("content"));
+                    Checks.Assert(data.Count==2 && data.S("current")=="旧正文。" && data.S("incoming")=="新输入。" &&
+                        revision.S("body")=="整合后的两句话。" && revision.Count==2 && !revision.ContainsKey("scope"),
+                        "document transport includes only approved texts and drops provider capabilities");
+                }
                 var answer=await RequestTest(local,true,200,true);
                 Checks.Assert(local.Headers.Contains("POST /v1/responses ") && answer.S("subtype")=="taste" && answer.Count==3 && !answer.ContainsKey("scope") && !answer.ContainsKey("body"),"responses + discard writes and extra instructions");
                 foreach(int bad in new[]{302,401,429,500,200}){

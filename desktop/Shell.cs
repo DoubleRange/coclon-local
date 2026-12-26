@@ -166,20 +166,25 @@ namespace Coclon {
             sidebar.Children.Clear();
             var bottom=Col(Nav("links","Plug"),Nav("settings","Settings2"));
             var muted=!Settings.Yes("alerts") || Settings.N("pausedUntil")>DateTimeOffset.UtcNow.ToUnixTimeMilliseconds();
-            var flag=Tiny(muted?"提醒已暂停":"提醒已开启",async ()=>await Guard(()=>ToggleQuiet()),muted?"BellOff":"Bell");
-            flag.ToolTip=muted?"恢复提醒":"暂停提醒一小时";
+            bool linked=state.Rows("links").Any(l=>l.Yes("discovery") && l.Yes("canPropose"));
+            var last=state.Rows("links").Where(l=>l.Yes("discovery") && l.N("lastHook")>0).OrderByDescending(l=>l.N("lastHook")).FirstOrDefault();
+            var label=Paused?"采集已暂停":!linked?"未接入 Agent":state.M("recent").Yes("offline")?"读取异常":muted?"仅静音":last==null?"等待新消息":"上次接收 "+last.Time("lastHook").Replace("今天 ","");
+            var flag=Tiny(label,async ()=>await Guard(()=>linked||Paused?ToggleCapture():ShowPage("links")),Paused||muted?"BellOff":"Bell");
+            Id(flag,"capture-status",label);
+            flag.ToolTip=Paused?"恢复采集和发送，不补读历史":linked?"暂停采集和发送":"连接 Agent";
             bottom.Children.Add(Space(AtLeft(flag),shortWindow?3:12,0,0,4));
             DockPanel.SetDock(bottom,Dock.Bottom);sidebar.Children.Add(bottom);
             var brand=Row(Logo(37),Space(Col(Txt("可可龙",18,"ink",true),One("COCLON  LOCAL",10,"fade",true)),0,0,0,11));
-            var add=Btn("记一笔",async ()=>await Guard(()=>Edit(null,null)),"main","Plus");
-            add.Content=Apart(Row(Space(IconOf("Plus",17,"white"),0,7),One("记一笔",14,"white",true)),One("Ctrl+N",12,"leaf"));
+            bool canReview=!Paused && (state.M("recent").Yes("enabled") || state.M("recent").Yes("other"));
+            var add=Btn("记一笔",async ()=>await Guard(()=>Edit(null,null)),"muted","Plus");
+            add.Content=Apart(Row(Space(IconOf("Plus",17,"fade"),0,7),One("记一笔",14,"ink",false)),One("Ctrl+N",12,"fade"));
             add.HorizontalContentAlignment=HorizontalAlignment.Stretch;add.Height=40;
             Id(add,"compose","记一笔");
             int gap=shortWindow?6:13;
-            var recent=Go("上一条",LastMessage,"muted","History");
+            var recent=Go("上一条",LastMessage,canReview?"main":"muted","History");
             recent.HorizontalContentAlignment=HorizontalAlignment.Left;
             Id(recent,"last-message");
-            var main=Col(Space(brand,0,0,shortWindow?12:23,10),Space(add,0,0,shortWindow?6:12),recent,Nav("pending","Inbox"),Line(gap,gap),
+            var main=Col(Space(brand,0,0,shortWindow?12:23,10),Space(recent,0,0,shortWindow?4:6),add,Nav("pending","Inbox"),Line(gap,gap),
                 Nav("judgment","Notebook"),Nav("memory","LibraryBig"),Nav("skill","PenTool"),
                 Line(gap,gap),Nav("archived","Archive"));
             sidebar.Children.Add(Scroll(main));
@@ -341,16 +346,28 @@ namespace Coclon {
             if(!linked)actions.Children.Add(Go("连接 Agent",()=>ShowPage("links"),"main","Plug"));
             else if(!connected)actions.Children.Add(Go("查看连接",()=>ShowPage("links"),"main","Plug"));
             actions.Children.Add(Space(Btn("预览提醒",PreviewAlert,connected?"main":"outline","Bell"),0,0,0,connected?0:10));
-            var lead=connected?"建议已处理完":linked?"等待 Agent 接入":"还没有待确认的建议";
+            var lead=connected?"暂无待确认的建议":linked?"等待 Agent 接入":"接入常用的 Agent";
             var note=connected?"新建议会留在这里。关闭主窗口后，可可龙仍在托盘中运行。":
                 linked?"重启客户端后，连接状态会自动更新。":
                 "接入 Agent 后，新的建议会在这里等你确认。\n你也可以随时记下自己的想法。";
             if(needsHooks)note+=state.M("recent").Yes("available")?"\n点「上一条」可直接开启本机读取。":"\n在终端运行 codex，再输入 /hooks，审核输入与结束事件。";
             if(!connected && state.M("recent").Yes("enabled"))note="本机读取已开启，等待 Codex 的新消息。";
+            if(state.M("recent").Yes("offline")){
+                lead="暂时读不到 Codex";note="请检查本机会话目录。其他接入不受影响。";
+                actions=Row(Go("查看连接",()=>ShowPage("links"),"main","Plug"));
+            }else if(connected){
+                bool showRecent=state.M("recent").Yes("enabled") || state.M("recent").Yes("other");
+                note=showRecent?"需要核对刚才的消息时，点「上一条」查看处理结果。":"收到新建议时，会在这里等你确认。";
+                actions=Row();
+            }
+            if(Paused){
+                lead="采集和发送已暂停";note="恢复后只处理新消息，暂停期间的对话不会补读。";
+                actions=Row(Go("恢复采集和发送",ToggleCapture,"main","Bell"));
+            }
             var center=Empty(linked&&!connected?"Plug":"Inbox",lead,note,actions);
             view.Children.Add(center);
             view.Children.Add(Line(Height<640?39:Math.Max(76,(Height-454)*0.46),19));
-            var text=Txt("关闭窗口后仍可接收提醒。个人资料和感悟始终隐藏正文。",13,"fade");
+            var text=Txt(Paused?"不自动处理新消息，仍可手动编辑。":"关闭窗口后仍在托盘运行。个人资料和感悟的提醒不显示正文。",13,"fade");
             var prompt=Apart(Col(One("后台提醒",14,"ink",true),Space(text,5)),Btn("提醒设置",async ()=>await Guard(()=>ShowPage("settings")),"plain","Settings2"));
             view.Children.Add(prompt);
         }

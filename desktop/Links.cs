@@ -32,17 +32,17 @@ namespace Coclon {
             return LinkScope(link)+(link.Yes("automatic")?"":" · "+ProjectName(link.S("projectId")))+"  ·  "+Rights(link);
         }
         static string ReminderStatus(Map link) {
-            if(link.Yes("localSession"))return link.N("lastHook")>0?"本机读取  ·  最近输入  "+link.Time("lastHook"):"本机读取  ·  等待新消息";
+            if(link.Yes("localSession"))return link.N("lastHook")>0?"仅提醒  ·  本机读取  ·  最近输入  "+link.Time("lastHook"):"仅提醒  ·  本机读取  ·  等待新消息";
             if(!link.Yes("discovery"))return "仅工具  ·  未开启提醒";
             if(link.Yes("updateReminder"))return "提醒仍在使用旧版";
             if(link.S("client")=="codex" && link.N("lastHook")==0)
                 return "尚未收到输入  ·  请在 Codex 终端用 /hooks 核对授权";
-            return (link.Yes("allWorkspaces")?"全部项目":"指定目录")+"  ·  "+
+            return (link.Yes("eventsOnly")?"仅提醒  ·  ":Rights(link)+"  ·  ")+(link.Yes("allWorkspaces")?"全部项目":"指定目录")+"  ·  "+
                 (link.N("lastHook")>0?"最近输入  "+link.Time("lastHook"):"等待首次输入");
         }
         async Task EnableReminders(Map[] choices,bool update=false) {
             var names=String.Join("、",choices.Select(c=>c.S("name")));
-            string remote=model!=null && model.DecisionSince>0?"\n\n通过隐私筛选的输入（含个人自述）会发给百炼判断。仅入选片段和相关场景名发给 "+model.Host+" 整理。":model!=null && model.AutoRoute?"\n\n后台判断项目已启用，筛中的单条建议会自动发给 "+model.Host+"。":"";
+            string remote=model!=null && model.DecisionSince>0?"\n\n通过隐私筛选的输入（含个人自述）会发给百炼判断。入选片段和相关场景名发给 "+model.Host+" 整理。"+(model.Documents?"匹配时也会发送一篇当前正文。":""):model!=null && model.AutoRoute?"\n\n后台判断项目已启用，筛中的单条建议会自动发给 "+model.Host+"。":"";
             var prompt=update?"更新以下提醒？\n\n"+names+"\n\n只更新已开启的提醒程序，权限和范围保持不变。请重启客户端，并按提示重新审核命令。":
                 "为 "+names+" 开启跨项目提醒？\n\n今后各本机项目的新输入会交给可可龙在本机筛选。只在桌面提醒，不回看历史，不给 Agent 添加工具或读取权限。";
             bool localCodex=!update && state.M("recent").Yes("available") && choices.Any(c=>c.S("id")=="codex");

@@ -19,6 +19,8 @@ try {
     & node --disable-warning=ExperimentalWarning --test 'test/*.test.mjs' 2>&1 | Out-File (Join-Path $check 'node-tests.txt') -Encoding utf8
     if($LASTEXITCODE -ne 0){throw 'Node suite failed. See .local/check/node-tests.txt.'}
     Get-Content (Join-Path $check 'node-tests.txt') -Tail 8
+    & node --disable-warning=ExperimentalWarning scripts/check-everyday.mjs | Out-File (Join-Path $check 'everyday.json') -Encoding utf8
+    if($LASTEXITCODE -ne 0){throw 'Daily workflow failed. See .local/check/everyday.json.'}
     & node scripts/measure.mjs
     if($LASTEXITCODE -ne 0){throw 'Classification check failed'}
     & python -B scripts/check-agents.py 2>&1 | Tee-Object (Join-Path $check 'agents.log')

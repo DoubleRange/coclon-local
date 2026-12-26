@@ -18,6 +18,12 @@ const recent=desktopRecent(home,lib)
 let pending
 function dispatch(op,args) {
   if(op==='detectClients')return {clients:detectClients(home)}
+  if(op==='pauseCapture'){
+    const result=lib.owner(op,args)
+    recent.pause(result.paused)
+    if(result.paused)ranking.stop()
+    return result
+  }
   if(op==='recent')return recent.read(args?.refresh!==false)
   if(op==='clearRecent')return recent.clear(args.id)
   if(op==='localCodex')return recent.enable(args.confirm)
@@ -64,6 +70,7 @@ try {
       const {op,args} = JSON.parse(line)
       let value = op==='rankTick'?await ranking.poll(args||{}):dispatch(op,args||{})
       if(op==='sceneChoices')value.names=await ranking.related(args.body,value.names)
+      if(op==='decisionResult'&&value.id)value.names=await ranking.related(value.body,value.names)
       if (op==='connect') {
         pending=undefined
         try {

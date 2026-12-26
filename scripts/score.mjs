@@ -8,6 +8,8 @@ const report=JSON.parse(read('release.json'))
 const checks=JSON.parse(read('verified.json'))
 const digest=createHash('sha256').update(readFileSync('release/可可龙.exe')).digest('hex')
 assert.ok(checks.pass && checks.releaseSha256.toLowerCase()===digest && report.sha256.toLowerCase()===digest)
+const everyday=JSON.parse(read('everyday.json'))
+assert.ok(everyday.length>=28 && everyday.every(item=>item.pass),'privacy, fidelity and review checks are prerequisites')
 const runs=report.measurements
 assert.deepEqual(runs.map(r=>r.mode).sort(),['handoff','personal','quick'])
 assert.ok(runs.every(r=>r.result==='pass' && r.startupMs>0 && r.stopReturnToReviewMs>0))

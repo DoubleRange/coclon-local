@@ -14,6 +14,9 @@ namespace Coclon {
             header.Children.Add(Heading("设置",28));
             view.Children.Add(Space(Apart(Heading("后台提醒",19),Tiny("预览提醒",PreviewAlert,"Bell")),20,0,5));
             view.Children.Add(Line(0,5));
+            var pause=Go(Paused?"恢复":"暂停",ToggleCapture,"muted",Paused?"Bell":"BellOff");
+            Id(pause,"pause-capture");
+            view.Children.Add(ListLine(Col(Txt(Paused?"采集和自动发送已暂停":"采集和自动发送"),Hint(Paused?"恢复后只处理新消息。":"暂停会清除临时预览和未发送的任务。")),pause,4));
             var alerts=new CheckBox{IsChecked=Settings.Yes("alerts"),VerticalAlignment=VerticalAlignment.Center};
             var preview=new CheckBox{IsChecked=Settings.Yes("showText"),VerticalAlignment=VerticalAlignment.Center};
             Id(alerts,"alerts","允许提醒");Id(preview,"show-text","显示建议正文");
@@ -26,8 +29,8 @@ namespace Coclon {
             alerts.Checked+=onAlerts;alerts.Unchecked+=onAlerts;
             preview.Checked+=onPreview;preview.Unchecked+=onPreview;
             var until=Settings.N("pausedUntil");
-            var note=until>DateTimeOffset.UtcNow.ToUnixTimeMilliseconds()?"  ·  已暂停至 "+Settings.Time("pausedUntil"):"";
-            view.Children.Add(Space(Apart(Txt("允许提醒"+note),alerts),2,1,4));
+            var note=until>DateTimeOffset.UtcNow.ToUnixTimeMilliseconds()?"  ·  已静音至 "+Settings.Time("pausedUntil"):"";
+            view.Children.Add(Space(Apart(Col(Txt("允许提醒"+note),Hint("关闭只静音，不改变采集和发送。")),alerts),2,1,4));
             view.Children.Add(Space(Apart(Col(Txt("显示建议正文"),Hint("个人资料、性格和感悟等私人内容始终隐藏。")),preview),5,1,4));
             var quiet=Settings.N("quietStart")<0?"未设置":Hour(Settings.N("quietStart"))+" – "+Hour(Settings.N("quietEnd"));
             var setQuiet=Go(quiet,QuietHours,"muted","ChevronRight");Id(setQuiet,"quiet-hours","免打扰时段");
@@ -39,7 +42,15 @@ namespace Coclon {
             view.Children.Add(ListLine(Txt("自定义模型 API"),api));
             var second=Go(secondModel==null?"添加":ModelLabel(secondModel),()=>ModelSettings(true),"muted","ChevronRight");
             Id(second,"second-model");
-            view.Children.Add(ListLine(Txt("第二个整理接口"),second));
+            var advanced=Col(ListLine(Txt("第二个整理接口"),second));
+            advanced.Visibility=Visibility.Collapsed;
+            var more=Tiny("更多接口与暂存设置",null,"ChevronRight");
+            Id(more,"additional-settings");
+            more.Click+=delegate{
+                bool open=advanced.Visibility!=Visibility.Visible;
+                advanced.Visibility=open?Visibility.Visible:Visibility.Collapsed;
+                more.Content=One(open?"收起更多设置":"更多接口与暂存设置",14,"pine",false);
+            };
             var recentToggle=new CheckBox{IsChecked=state.M("recent").Yes("other"),VerticalAlignment=VerticalAlignment.Center};
             Id(recentToggle,"recent-events","暂存事件消息");
             recentToggle.Click+=async delegate{await Guard(async()=>{
@@ -48,12 +59,18 @@ namespace Coclon {
                 await db.Call("toggleRecent",new{enabled,confirm=true});
                 await Reload(true);
             });};
-            view.Children.Add(ListLine(Col(Txt("暂存其他 Agent 的上一条"),Hint("仅适用于已接入的新版事件，回复视客户端支持而定。")),recentToggle));
+            advanced.Children.Add(ListLine(Col(Txt("暂存其他 Agent 的上一条"),Hint("仅适用于已接入的新版事件，回复视客户端支持而定。")),recentToggle));
             if(model!=null && model.DecisionSince>0) {
-                view.Children.Add(Hint(modelError!=""?modelError:"百炼先判断，"+ModelLabel(model)+" 整理入选内容。你确认后才保存。"));
+                var decisionStatus="百炼先判断，"+ModelLabel(model)+" 整理入选内容。你确认后才保存。";
+#if DEV
+                if(account!=null)decisionStatus="今日免费决策剩余 "+account.Remaining+" 次 · 多台设备共享";
+#endif
+                if(modelError=="" && !Paused)view.Children.Add(Hint(decisionStatus));
             }else if(rankState=="ready")view.Children.Add(Hint("已启用本机提醒排序。"));
             if((model==null || model.DecisionSince==0) && (rankState=="error" || (rankState=="missing" && model!=null && model.Multi)))
                 view.Children.Add(Hint("本机排序模型不可用。仅提醒明确表达的内容，多轮识别已暂停。"));
+            view.Children.Add(AtLeft(more));
+            view.Children.Add(advanced);
             var discover=new CheckBox{IsChecked=Settings.Yes("skillDiscovery"),VerticalAlignment=VerticalAlignment.Center};
             Id(discover,"discover-skills","发现本机技能");
             discover.Click+=async delegate{await Guard(async()=>{
@@ -72,7 +89,7 @@ namespace Coclon {
             var folder=Btn("打开文件夹",()=>OpenFolder(Bundle.Home),"muted","FolderOpen");
             view.Children.Add(ListLine(Txt("资料目录"),folder,7));
             var quit=Btn("退出可可龙",Quit,"muted");Id(quit,"quit");
-            var license=Tiny("可可龙  1.9.0",()=>OpenFolder(System.IO.Path.Combine(Bundle.Runtime,"vendor")),"Info");
+            var license=Tiny("可可龙  1.11.0",()=>OpenFolder(System.IO.Path.Combine(Bundle.Runtime,"vendor")),"Info");
             license.ToolTip="查看开源组件许可";
             view.Children.Add(Space(Apart(AtLeft(license),quit),20));
         }

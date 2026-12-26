@@ -99,6 +99,16 @@ namespace Coclon {
             } else stack.Children.Add(Hint("正文未变化。"));
             return Space(Box(Col(Space(Txt("与原记录对比",13,"ink",true),0,0,5),stack),"soft",13),11);
         }
+        void Materials(Window owner,Map row) {
+            var sheet=new Sheet(owner,"原始材料",588,556);
+            sheet.Add(Heading("原始材料"),Space(Hint("按保存时间从新到旧排列，仅供本人核对。"),5));
+            foreach(var entry in row.Rows("sources").Reverse()){
+                var label=One(entry.S("source")+"  ·  "+entry.Time("at"),13,"pine",true);
+                label.ToolTip=entry.S("source");
+                sheet.Add(Space(label,18),Space(ReadOnly(entry.S("text"),entry.S("text").Length>160?164:78),6));
+            }
+            sheet.Cancel("关闭");sheet.ShowDialog();
+        }
         async Task History(Window owner,Map row) {
             var sheet=new Sheet(owner,"版本记录",605,580);
             sheet.Add(Heading("版本记录"),Space(Hint("当前为第 "+row.N("revision")+" 版。打开旧版本可以查看与复制。"),6),Line(16,1));
@@ -140,10 +150,16 @@ namespace Coclon {
             bool routing=pending && row.Yes("autoProject") && !targeted;
             bool concise=routing && row.Yes("titleDerived") && row.S("title").Trim()==row.S("body").Trim();
             var target=row.M("before");
+            bool revision=target!=null && row.Yes("ruleRevision");
+            bool document=revision && row.Yes("documentRevision");
+            bool supplement=revision && !document && row.S("body")!=row.S("evidence");
             string title=pending?(targeted?"确认修改":"确认建议"):archived?"已归档":fresh?(draft?"记一笔":"导入资料"):"编辑记录";
             if(row.Yes("fromRecent"))title="核对内容";
             double compactHeight=(targeted?634:draft?518:files.Length>0?559:516)+(routing?52:0)-(concise?42:0);
             if(row.Yes("modelAssisted") && !concise)compactHeight-=32;
+            if(revision)compactHeight=supplement?713:640;
+            if(document)compactHeight=675;
+            if(row.S("original")!="")compactHeight+=38;
             var sheet=new Sheet(this,title,596,compactHeight);
             sheet.MinWidth=Math.Min(518,sheet.Width);
             var heading=Heading(title,25);
@@ -160,9 +176,14 @@ namespace Coclon {
                 Id(fileButton,"choose-file");
                 tools.Children.Add(fileButton);
             }
+            if(!pending && row.Rows("sources").Length>0){
+                var sourceButton=Tiny("原始材料 "+row.Rows("sources").Length,()=>Materials(sheet,row),"BookOpen");
+                Id(sourceButton,"document-sources","原始材料");
+                tools.Children.Add(sourceButton);
+            }
             if(row.N("revision")>1)tools.Children.Add(Go("版本记录",()=>History(sheet,row),"muted","History"));
             long proofCount=row.N("evidenceCount");
-            if(pending && row.S("evidence")!="")tools.Children.Add(Tiny(proofCount>0?"查看 "+proofCount+" 条依据":"查看依据",()=>{
+            if(pending && !document && row.S("evidence")!="")tools.Children.Add(Tiny(proofCount>0?"查看 "+proofCount+" 条依据":"查看依据",()=>{
                 var source=new Sheet(sheet,"查看依据",542,445);
                 source.Add(Heading(proofCount>0?"识别依据":"查看依据"),Space(Hint("仅供本人核对，不会随记录交给 Agent。"),6),Space(ReadOnly(row.S("evidence"),209),15));
                 source.Cancel("关闭");source.ShowDialog();
@@ -177,12 +198,12 @@ namespace Coclon {
                 string origin=proofCount>0?"多轮识别":(pending?"来自 ":"")+row.S("source");
                 var meta=One(origin+(routing || state.A("personalTypes").Contains(row.S("subtype"))?"":"  ·  "+ProjectName(row.S("projectId")))+(targeted?"  ·  修订":archived?"  ·  已归档":""),13.5,"fade");
                 meta.ToolTip=row.Time("updatedAt");
-                if(row.Yes("modelAssisted"))meta.Text+="  ·  模型辅助分类";
+                if(pending && row.Yes("modelAssisted"))meta.Text+=document||row.Yes("organizedDraft")?"  ·  模型整理":"  ·  模型辅助分类";
                 sheet.Add(Apart(Apart(meta,new Border{Width=6}),tools));
             }
             if(row.Yes("isWord"))sheet.Add(Space(Hint("只提取了文档正文，请在保存前核对内容。"),7));
             if(stale)sheet.Add(Space(Box(Txt("原记录已经有变化，当前建议无法直接覆盖。可先复制需要保留的内容，再忽略这条建议。",13,"warm"),"warmSoft",12),12));
-            if(target!=null)sheet.Add(await Differences(target,row));
+            if(target!=null && !revision)sheet.Add(await Differences(target,row));
             string k=row.S("kind")!="" ? row.S("kind"):preset??"memory";
             string initial=row.S("subtype");
             if(initial=="")initial=k=="skill"?"method":k=="judgment"?"insight":"note";
@@ -219,10 +240,41 @@ namespace Coclon {
             var except=Input(row.S("except"),"命中任一词就跳过，用逗号分开",16000,true);except.Height=72;
             var evidence=Input(row.S("evidence"),"仅供自己查看，不会通过连接提供给 Agent",64000,true);evidence.Height=88;
             if(pending)evidence.IsReadOnly=true;
+            CheckBox saveOriginal=null;
             Id(typeBox,"edit-type","保存位置与类型");
             Id(context,"edit-scenes","适用场景"); Id(access,"edit-access","可见范围");
             Id(body,"edit-body","正文");Id(name,"edit-name","标题");Id(folder,"edit-project","所属项目");
-            if(draft)sheet.Add(Space(body,16));
+            if(document) {
+                name.FontSize=21;name.FontFamily=Font("book");name.FontWeight=FontWeights.Bold;
+                name.BorderThickness=new Thickness(0);name.Padding=new Thickness(0,5,0,5);
+                var quote=ReadOnly(row.S("evidence"),66);
+                Id(quote,"revision-quote","这次的原话");
+                body.Height=158;
+                sheet.Add(Space(name,10),Space(Txt("这次的原话",14,"ink",true),10),Space(quote,5),
+                    Space(Apart(Txt("更新后的文档",14,"pine",true),Hint("可编辑，确认后可撤销")),12),Space(body,5),
+                    Fold("与当前版本对照",await Differences(target,row)));
+            }
+            else if(revision) {
+                name.FontSize=21;name.FontFamily=Font("book");name.FontWeight=FontWeights.Bold;
+                name.BorderThickness=new Thickness(0);name.Padding=new Thickness(0,5,0,5);
+                string previous=row.S("previousQuote");
+                var oldText=ReadOnly(previous!=""?previous:target.S("body"),74);
+                Id(oldText,"revision-before","之前的内容");
+                sheet.Add(Space(name,10),Space(Apart(Txt(previous!=""?"之前的原话":"当前内容",14,"ink",true),Hint("确认后可撤销")),8),
+                    Space(oldText,5));
+                if(previous!="" && previous!=target.S("body"))
+                    sheet.Add(Fold("查看当前生效的内容",ReadOnly(target.S("body"),92)));
+                if(supplement) {
+                    var quote=ReadOnly(row.S("evidence"),62);
+                    Id(quote,"revision-quote","这次的原话");
+                    sheet.Add(Space(Txt("这次的原话",14,"ink",true),10),Space(quote,5));
+                }
+                body.Height=105;
+                var caption=Txt(supplement?"补充后的内容 · 可编辑":"这次的原话 · 可编辑",14,"pine",true);
+                if(!supplement)body.TextChanged+=delegate{caption.Text=body.Text==row.S("body")?"这次的原话 · 可编辑":"修改后的内容";};
+                sheet.Add(Space(caption,10),Space(body,5));
+            }
+            else if(draft)sheet.Add(Space(body,16));
             else if(concise) {
                 body.Height=122;body.BorderThickness=new Thickness(0);
                 body.Padding=new Thickness(2,6,2,6);
@@ -235,6 +287,11 @@ namespace Coclon {
                 sheet.Add(Space(name,15),Space(body,5));
             }
             string originalBody=body.Text, originalWhen=when.Text, originalExcept=except.Text,originalEvidence=evidence.Text;
+            if(row.Yes("fromRecent") && row.S("original")!=""){
+                saveOriginal=new CheckBox{Content="同时保留原文，仅自己可见",IsChecked=false};
+                Id(saveOriginal,"save-original","同时保留原文，仅自己可见");
+                sheet.Add(Space(saveOriginal,8));
+            }
             if(files.Length!=0)sheet.Add(Attachments(files,sheet));
             var summary=One("",14,"pine");summary.MaxWidth=250;
             var adjust=Tiny("",null);adjust.Content=Row(Space(IconOf("Bookmark",16,"pine"),0,7),summary,Space(IconOf("Pencil",14),0,0,0,9));
@@ -269,6 +326,12 @@ namespace Coclon {
             var advance=Col(Line(9,0),draft||concise?Field("标题",name):null,Pair(typeField,sceneBox,1.15,1),
                 Pair(container,groupField,1.15,1),conditions);
             if(!pending)advance.Children.Add(Field("私人备注",evidence));
+            if(row.S("status")=="active"){
+                var export=Tiny("导出 Markdown",()=>ExportDocument(sheet,row),"FileText");
+                Id(export,"export-document","导出 Markdown");
+                export.ToolTip="导出已保存的正文和适用条件，不附原始材料、私人备注或未保存的修改。";
+                advance.Children.Add(Space(AtLeft(export),10));
+            }
             advance.Visibility=Visibility.Collapsed;
             Id(advance,"detail-fields");sheet.Add(advance);
             Action expand=()=>{
@@ -286,6 +349,7 @@ namespace Coclon {
                 typeBox.IsEnabled=access.IsEnabled=sceneBox.IsEnabled=false;
             }
             bool dirty=false, automated=false, setType=!draft||preset!=null, setScene=!draft;
+            if(saveOriginal!=null)saveOriginal.Click+=delegate{dirty=true;};
             bool followBody=row.Yes("titleDerived");
             string derivedFrom=body.Text;
             name.TextChanged+=delegate{if(!automated)followBody=false;};
@@ -435,9 +499,17 @@ namespace Coclon {
                 saved=await db.Call("decide",new{id=row.S("id"),revision=row.N("revision"),action="reject"});
                 done="reject";sheet.Done();
             },"muted",null,true);
+            if(row.Yes("documentRevision")) {
+                var separate=sheet.ActionButton("原话另存",async()=>{
+                    if(!Confirm(sheet,"只保存这次的原话，仅自己可见。现有文档不变，本次修订稿将放弃。","单独保存原话"))return;
+                    saved=await db.Call("decide",new{id=row.S("id"),revision=row.N("revision"),action="approve",scope="private",separate=true});
+                    done="separate";sheet.Done();
+                },"muted",null,true);
+                Id(separate,"document-separate","单独保存原话");
+            }
             sheet.Cancel(archived||stale?"关闭":pending?"稍后":"取消");
             if(!archived && !stale) {
-                var submit=sheet.ActionButton(pending?(targeted?"确认修改":"确认入库"):"保存",async()=>{
+                var submit=sheet.ActionButton(document?"确认更新":revision?(supplement?"确认补充":"确认替换"):pending?(targeted?"确认修改":"确认入库"):"保存",async()=>{
                     debounce.Stop();
                     if(String.IsNullOrWhiteSpace(body.Text)) {sheet.Fail("请填写需要保存的正文。");return;}
                     await suggest(true);
@@ -459,6 +531,15 @@ namespace Coclon {
                             projectId=routing&&!personal()?KeyOf(folder):""});
                     } else {
                         edits["evidence"]=evidence.Text==originalEvidence?row.S("evidence"):evidence.Text;
+                        if(saveOriginal!=null && saveOriginal.IsChecked==true){
+                            var note=evidence.Text;
+                            string raw=row.S("original");
+                            string combined=(row.Yes("fromReply")?"Agent 回复\n":"")+raw+
+                                (String.IsNullOrWhiteSpace(note)?"":"\n\n私人备注\n"+note);
+                            if(combined.Length>64000){sheet.Fail("原文与私人备注合计过长，请缩短备注。");return;}
+                            edits["evidence"]=combined;
+                            edits["original"]=(row.Yes("fromReply")?"Agent 回复\n":"")+raw;
+                        }
                         edits["projectId"]=KeyOf(folder); edits["scope"]=scope();
                         if(!fresh){edits["id"]=row.S("id");edits["revision"]=row.N("revision");}
                         saved=await db.Call("save",edits);
@@ -478,6 +559,8 @@ namespace Coclon {
             await Reload(true);
             if(done=="undo"){Say("已撤销上一次修改");return;}
             if(done=="reject"){Say("已忽略，可从归档找回","撤销",()=>Decision(saved,"undo"));return;}
+            if(done=="separate"){Say("原话已单独保存，仅自己可见","撤销",()=>Decision(saved,"undo"));return;}
+            if(revision){Say("已更新，旧内容保留在版本记录中","撤销",()=>Decision(saved,"undo"));return;}
             if(fresh) {
                 Say("已保存至"+Kind(saved.S("kind"))+"  ·  "+Scope(saved.S("scope")),"查看",()=>OpenRecord(saved.S("id")));
             }else if(!pending && saved.N("revision")==row.N("revision"))Say("内容未变化");

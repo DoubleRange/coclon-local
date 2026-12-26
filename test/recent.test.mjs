@@ -1,12 +1,12 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import {join} from 'node:path'
+import {dirname,join} from 'node:path'
 import {tmpdir} from 'node:os'
 import {mkdtempSync,mkdirSync,rmSync,appendFileSync,readFileSync,writeFileSync,existsSync} from 'node:fs'
 import {setTimeout as delay} from 'node:timers/promises'
 import {createLibrary} from '../lib/library.mjs'
 import {enableReminders} from '../lib/detect.mjs'
-import {desktopRecent,recentTurn,forwardRecent} from '../lib/recent.mjs'
+import {desktopRecent,recentTurn,forwardRecent,followCodex} from '../lib/recent.mjs'
 
 function setup(t){
   const home=mkdtempSync(join(tmpdir(),'coclon-recent-'))
@@ -160,4 +160,127 @@ test('other clients use opt-in local IPC for authorized events and expose no rep
   assert.equal(owner('list',{status:'pending'}).count,0)
   recent.toggle({confirm:true,enabled:false})
   assert.equal(recent.read().input,undefined)
+})
+
+test('legacy and typed Codex copies collapse in either order without discarding another turn or edit',t=>{
+  const {file,root,user,line}=setup(t)
+  const events=[]
+  const tail=followCodex(join(root,'sessions'),e=>{if(e.role==='user')events.push(e.text)})
+  t.after(()=>tail.close())
+  const start=turn_id=>line({type:'task_started',turn_id})
+  const typed=(turn_id,text)=>line({type:'item_completed',turn_id,
+    item:{type:'UserMessage',content:[{type:'text',text},{type:'file',text:'附件不得读取'}]}})
+  const original='请记住我喜欢白色背景。'
+  const revised='改成深色背景。'
+  appendFileSync(file,start('a')+user(original))
+  tail.poll(true)
+  appendFileSync(file,typed('a',original)+typed('a',revised)+user(revised))
+  tail.poll(true)
+  assert.deepEqual(events,[original,revised])
+  appendFileSync(file,start('b')+typed('b',original)+user(original)+line({type:'task_complete'}))
+  tail.poll(true)
+  assert.deepEqual(events,[original,revised,original])
+  appendFileSync(file,typed('a',original))
+  tail.poll(true)
+  assert.deepEqual(events,[original,revised,original])
+  appendFileSync(file,user(original)+typed(undefined,original)+user(original))
+  tail.poll(true)
+  assert.deepEqual(events,[original,revised,original,original,original])
+})
+
+test('clearing a matching preview cancels just its unsent decision, even with a late mirror event',t=>{
+  const {file,owner,recent,line,user}=setup(t)
+  const since=Date.now()-1
+  owner('judgeMode',{since})
+  recent.enable(true)
+  const first='请记住以后写文档先写结论。'
+  const second='以后检索论文要补上摘要。'
+  appendFileSync(file,user(first))
+  const prev=recent.read()
+  assert.equal(prev.stage,'queued')
+  assert.equal('captureId' in prev,false)
+  appendFileSync(file,line({type:'turn_started',turn_id:'next'})+user(second))
+  const next=recent.read()
+  assert.equal(next.stage,'queued')
+  recent.clear(prev.id)
+  assert.equal(recent.read().id,next.id)
+  recent.clear(next.id)
+  appendFileSync(file,line({type:'item_completed',turn_id:'next',
+    item:{type:'UserMessage',content:[{type:'text',text:second}]}}))
+  assert.equal(recent.read().id,undefined)
+  const job=owner('decisionInput',{since})
+  assert.equal(job.body,first)
+  owner('finishOrganization',{id:job.id})
+  assert.deepEqual(owner('decisionInput',{since}),{})
+})
+
+test('full pause survives a desktop restart and resumes at EOF without replies, pending lines or delayed prompts',t=>{
+  const {file,home,owner,recent,user,reply,header,line}=setup(t)
+  const since=Date.now()-1
+  owner('judgeMode',{since})
+  recent.enable(true)
+  appendFileSync(file,user('请记住我叫小周。')+user('这一行即将被中断。').slice(0,-8))
+  assert.equal(recent.read().stage,'queued')
+  owner('pauseCapture',{paused:true})
+  recent.pause(true)
+  appendFileSync(file,'\n'+user('暂停前半段。'))
+  assert.equal(recent.read().id,undefined)
+  assert.deepEqual(owner('decisionInput',{since}),{})
+  recent.close()
+  const resumed=createLibrary(home)
+  const restart=desktopRecent(home,resumed)
+  try{
+    resumed.owner('judgeMode',{since})
+    assert.equal(restart.read().capturePaused,true)
+    const another=join(dirname(file),'rollout-while-paused.jsonl')
+    writeFileSync(another,header()+user('暂停时的新会话。'))
+    appendFileSync(file,user('暂停后半段。'))
+    assert.equal(restart.read().id,undefined)
+    resumed.owner('pauseCapture',{paused:false})
+    restart.pause(false)
+    appendFileSync(file,reply('上一轮的迟到回复。')+
+      line({type:'user_message',message:'启动前产生但迟到的输入。'},Date.now()-5000))
+    appendFileSync(another,reply('暂停时新建会话的迟到回复。'))
+    assert.equal(restart.read().id,undefined)
+    assert.deepEqual(resumed.owner('decisionInput',{since}),{})
+    const fresh='请记住我喜欢柔和的光线。'
+    appendFileSync(another,user(fresh))
+    assert.equal(restart.read().input,fresh)
+    assert.equal(resumed.owner('decisionInput',{since}).body,fresh)
+  }finally{restart.close();resumed.close()}
+})
+
+test('authorized event IPC drops delayed events after pause and supports preview cancellation',async t=>{
+  const {owner,lib,home,recent}=setup(t)
+  const root=join(home,'test-claude')
+  mkdirSync(root);writeFileSync(join(root,'settings.json'),'{}')
+  enableReminders(home,owner,{confirm:true,ids:['claude']})
+  const cmd=JSON.parse(readFileSync(join(root,'settings.json'))).hooks.UserPromptSubmit[0].hooks[0].command
+  const token=cmd.split(' ').at(-1)
+  const since=Date.now()-1
+  owner('judgeMode',{since})
+  recent.toggle({confirm:true,enabled:true})
+  owner('pauseCapture',{paused:true})
+  recent.pause(true)
+  const paused={session_id:'live',cwd:home,hook_event_name:'UserPromptSubmit',prompt:'请记住喜欢水墨画。',observedAt:Date.now()}
+  const unexpected=()=>assert.fail('paused event should not be forwarded')
+  lib.capture(token,paused,unexpected)
+  await delay(30)
+  owner('pauseCapture',{paused:false})
+  recent.pause(false)
+  await delay(30)
+  lib.capture(token,paused,unexpected)
+  assert.deepEqual(owner('decisionInput',{since}),{})
+  const fresh={...paused,prompt:'请记住我习惯先写提纲。',observedAt:Date.now()}
+  lib.capture(token,fresh,info=>forwardRecent(info,fresh))
+  for(let i=0;i<100&&!recent.read(false).id;i++)await delay(20)
+  const view=recent.read()
+  assert.equal(view.input,fresh.prompt)
+  assert.equal(view.stage,'queued')
+  const delayed={...fresh,hook_event_name:'Stop',observedAt:fresh.observedAt-1,last_assistant_message:'旧一轮的迟到回复'}
+  lib.capture(token,delayed,info=>forwardRecent(info,delayed))
+  await delay(75)
+  assert.equal(recent.read().reply,'')
+  recent.clear(view.id)
+  assert.deepEqual(owner('decisionInput',{since}),{})
 })

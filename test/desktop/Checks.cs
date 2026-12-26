@@ -89,6 +89,7 @@ namespace Coclon {
             }),DispatcherPriority.ApplicationIdle);
         }
         public async Task Scenarios(string[] args){
+            CheckDocumentExport();
             poll.Stop();
             WindowStartupLocation=WindowStartupLocation.Manual;
             Left=-2260; Top=20;ShowInTaskbar=false;ShowActivated=false;Show();
@@ -240,6 +241,7 @@ namespace Coclon {
             await ProviderTests();
             await ScaleCheck();
             await CheckAutomaticReview();
+            await CheckRuleEdits();
             tray.ContextMenuStrip.Items[tray.ContextMenuStrip.Items.Count-1].PerformClick();
             Checks.Assert(exiting,"D10 exit from tray");
         }

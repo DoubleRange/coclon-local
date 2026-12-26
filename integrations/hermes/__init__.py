@@ -3,6 +3,7 @@ import json
 import os
 from pathlib import Path
 import subprocess
+import time
 from concurrent.futures import ThreadPoolExecutor
 from threading import BoundedSemaphore
 
@@ -28,6 +29,7 @@ def _send(argv, payload):
 
 
 def _deliver(ctx, kind, session_id, prompt=None):
+    observed_at = time.time_ns() // 1_000_000
     if not isinstance(session_id, str) or not 0 < len(session_id) <= 512:
         return
     try:
@@ -48,7 +50,7 @@ def _deliver(ctx, kind, session_id, prompt=None):
         cwd = Path(session_dir).resolve(strict=True)
         if settings.get("allWorkspaces") is not True and not cwd.is_relative_to(Path(settings["folder"])):
             return
-        data = {"hook_event_name": kind, "session_id": session_id, "cwd": str(cwd)}
+        data = {"hook_event_name": kind, "session_id": session_id, "cwd": str(cwd), "observedAt": observed_at}
         if kind == "UserPromptSubmit":
             if not isinstance(prompt, str) or not 0 < len(prompt) <= 1400:
                 return

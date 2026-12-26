@@ -17,8 +17,8 @@ using Map = System.Collections.Generic.Dictionary<string,object>;
 [assembly: AssemblyTitle("可可龙")]
 [assembly: AssemblyProduct("COCLON Local")]
 [assembly: AssemblyDescription("本机个人资料与技能管理")]
-[assembly: AssemblyVersion("1.9.0.0")]
-[assembly: AssemblyFileVersion("1.9.0.0")]
+[assembly: AssemblyVersion("1.11.0.0")]
+[assembly: AssemblyFileVersion("1.11.0.0")]
 [assembly: System.Runtime.Versioning.TargetFramework(".NETFramework,Version=v4.8",FrameworkDisplayName=".NET Framework 4.8")]
 
 namespace Coclon {
@@ -102,6 +102,8 @@ namespace Coclon {
     // mutations with an unknown outcome are never retried automatically.
     sealed class Bridge : IDisposable {
         Process child;
+        int generation;
+        public int Generation { get{return Volatile.Read(ref generation);} }
         readonly SemaphoreSlim gate=new SemaphoreSlim(1,1);
         readonly JavaScriptSerializer json=new JavaScriptSerializer{MaxJsonLength=64*1024*1024,RecursionLimit=64};
         bool disposed;
@@ -119,6 +121,7 @@ namespace Coclon {
             child = Process.Start(info);
             child.ErrorDataReceived+=(sender,e)=>{};
             child.BeginErrorReadLine();
+            Interlocked.Increment(ref generation);
         }
         public async Task<Map> Call(string op, object args=null) {
             await gate.WaitAsync().ConfigureAwait(false);

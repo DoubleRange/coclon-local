@@ -51,6 +51,7 @@ export function apply(ctx, {command, key}) {
     return true
   }
   function observe({agent, messages}) {
+    const observedAt = Date.now()
     const {session} = agent
     if (!messages.length || ctx.workingDirectory.host?.(session)) return
     const cwd = ctx.workingDirectory.get(session)
@@ -67,7 +68,7 @@ export function apply(ctx, {command, key}) {
       if (message.role !== 'user' || message.source?.kind !== 'user' || message.content?.length !== 1) continue
       const block = message.content[0]
       if (block.type !== 'text' || typeof block.text !== 'string' || block.text.length > 1400) continue
-      if(enqueue(grant, {...scope, hook_event_name: 'UserPromptSubmit', prompt: block.text}))sent.set(agent, scope)
+      if(enqueue(grant, {...scope, observedAt, hook_event_name: 'UserPromptSubmit', prompt: block.text}))sent.set(agent, scope)
     }
   }
   ctx.on('agent/pre-step', (payload, next) => {
@@ -76,10 +77,11 @@ export function apply(ctx, {command, key}) {
     return next()
   })
   ctx.on('agent/turn-stopping', ({agent}) => {
+    const observedAt = Date.now()
     const scope = sent.get(agent)
     if (!scope) return
     sent.delete(agent)
-    try { enqueue(credentials(key), {...scope, hook_event_name: 'Stop'}) }
+    try { enqueue(credentials(key), {...scope, observedAt, hook_event_name: 'Stop'}) }
     catch { /* No logging of private input or paths. */ }
   })
 }

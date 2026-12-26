@@ -104,7 +104,9 @@ namespace Coclon {
 
     sealed partial class Shell {
         Forms.NotifyIcon tray;
-        Forms.ToolStripMenuItem pauseItem, inboxItem;
+        Forms.ToolStripMenuItem pauseItem, muteItem, inboxItem;
+        bool changingCapture;
+        bool Paused {get{return changingCapture || Settings.Yes("capturePaused");}}
         System.Drawing.Icon appIcon;
         readonly DispatcherTimer poll=new DispatcherTimer{Interval=TimeSpan.FromMilliseconds(1700)};
         bool ticking, backgroundError, fromAlert;
@@ -133,9 +135,13 @@ namespace Coclon {
             inboxItem.Click+=async delegate{BringBack();if(IsEnabled)await Guard(()=>ShowPage("pending"));};
             menu.Items.Add(inboxItem);
             menu.Items.Add(new Forms.ToolStripSeparator());
-            pauseItem=new Forms.ToolStripMenuItem("暂停提醒一小时");
-            pauseItem.Click+=async delegate{await Guard(()=>ToggleQuiet());};
+            pauseItem=new Forms.ToolStripMenuItem("暂停采集和发送");
+            pauseItem.Click+=async delegate{await Guard(ToggleCapture);};
             menu.Items.Add(pauseItem);
+            muteItem=new Forms.ToolStripMenuItem("仅静音一小时");
+            muteItem.ToolTipText="继续判断并整理消息，只关闭弹窗";
+            muteItem.Click+=async delegate{await Guard(ToggleQuiet);};
+            menu.Items.Add(muteItem);
             menu.Items.Add("设置",null,async delegate{BringBack();if(IsEnabled)await Guard(()=>ShowPage("settings"));});
             menu.Items.Add(new Forms.ToolStripSeparator());
             menu.Items.Add("退出可可龙",null,delegate{Quit();});
@@ -150,7 +156,11 @@ namespace Coclon {
             var pending=state.M("tally").N("pending");
             tray.Text="可可龙"+(pending==0?"  ·  在本机运行":"  ·  "+pending+" 条待确认");
             inboxItem.Text="待确认（"+pending+"）";
-            pauseItem.Text=(!Settings.Yes("alerts") || Settings.N("pausedUntil")>DateTimeOffset.UtcNow.ToUnixTimeMilliseconds())?"恢复提醒":"暂停提醒一小时";
+            if(Paused)tray.Text="可可龙  ·  采集和发送已暂停";
+            pauseItem.Text=changingCapture?"正在切换…":Paused?"恢复采集和发送":"暂停采集和发送";
+            pauseItem.Enabled=!changingCapture;
+            muteItem.Enabled=!Paused;
+            muteItem.Text=(!Settings.Yes("alerts") || Settings.N("pausedUntil")>DateTimeOffset.UtcNow.ToUnixTimeMilliseconds())?"恢复提醒":"仅静音一小时";
         }
         void StopTray() {
             poll.Stop();
@@ -161,7 +171,7 @@ namespace Coclon {
         void AfterHide(){
             if(!hiddenNotified && tray!=null && Settings.Yes("alerts") && DesktopAvailable()) {
                 hiddenNotified=true;
-                tray.ShowBalloonTip(3000,"可可龙正在后台运行","点击托盘图标可重新打开，右键可暂停提醒或退出。",Forms.ToolTipIcon.None);
+                tray.ShowBalloonTip(3000,"可可龙正在后台运行","点击托盘图标可重新打开，右键可暂停采集和发送或退出。",Forms.ToolTipIcon.None);
             }
         }
         void Quit() {
@@ -169,18 +179,39 @@ namespace Coclon {
             exiting=true;
             Application.Current.Shutdown();
         }
+        async Task ToggleCapture() {
+            if(changingCapture || exiting)return;
+            bool paused=!Settings.Yes("capturePaused");
+            changingCapture=true;
+            // Stop in-flight HTTP/CLI work before awaiting the serial bridge.
+            DisableRunningModel();
+            if(popup!=null)popup.Close();
+            readyGroup=null;
+            UpdateTray();
+            try {
+                await db.Call("pauseCapture",new{paused});
+                Settings["capturePaused"]=paused;
+                if(!paused && model!=null && model.Multi)
+                    await db.Call("semanticMode",new{since=model.Since});
+            } finally {
+                changingCapture=false;
+                UpdateTray();
+            }
+            await Reload(true);
+            if(IsVisible)Say(paused?"已暂停采集和自动发送，未发送的任务已清除":"已恢复，仅处理现在起的新消息");
+        }
         async Task ToggleQuiet() {
             bool resume=!Settings.Yes("alerts") || Settings.N("pausedUntil")>DateTimeOffset.UtcNow.ToUnixTimeMilliseconds();
             await db.Call("settings",new{alerts=true,pausedUntil=resume?0:DateTimeOffset.UtcNow.AddHours(1).ToUnixTimeMilliseconds()});
             if(popup!=null)popup.Close();
             await Reload(true);
-            if(IsVisible) Say(resume?"已恢复提醒":"已暂停提醒一小时，建议仍会进入待确认");
+            if(IsVisible) Say(resume?"已恢复提醒":"已静音一小时，采集与自动发送不变");
         }
         async Task Tick() {
-            if(ticking || exiting || state==null)return;
+            if(ticking || exiting || state==null || changingCapture)return;
             ticking=true;
             try {
-                bool allow=popup==null && DesktopAvailable() && OwnedWindows.Count==0;
+                bool allow=!Paused && popup==null && DesktopAvailable() && OwnedWindows.Count==0;
                 var t=await RankPoll(allow);
                 if(exiting || t.Count==0)return;
                 // If Stop arrived between ticks, wake just after its deadline.
@@ -202,6 +233,7 @@ namespace Coclon {
                         if(page=="links")await Reload(true);
                     }
                 }
+                if(Paused)return;
                 if(t.M("alert")!=null && !exiting) {
                     if(popup==null && DesktopAvailable() && OwnedWindows.Count==0)await DisplayAlert(t);
                 } else if(allow && popup==null && (due==0 || due>DateTimeOffset.UtcNow.ToUnixTimeMilliseconds()+2000)) {
@@ -226,7 +258,7 @@ namespace Coclon {
             Notify(view,false,rendered);
             if(!await rendered.Task || exiting)return;
             var receipt=await db.Call("delivered",new{ticket=batch.S("delivery")});
-            if(automatic && receipt.Yes("ok") && service==model && !exiting &&
+            if(!Paused && automatic && receipt.Yes("ok") && service==model && !exiting &&
                 popup!=null && popup.IsVisible && OwnedWindows.Count==0){
                 routingId=alert.S("id");
                 routingTask=RouteAlert(alert);

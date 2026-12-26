@@ -211,7 +211,10 @@ def run(home, server):
         pending = owner("list", status="pending")
         assert pending["count"] == 1
         row = pending["items"][0]
-        assert row["subtype"] == "taste" and row["scenes"] == ["视频创作"]
+        # No organization provider is configured in this local fixture. A
+        # keyword alone must never create a scene on the owner's behalf.
+        assert row["subtype"] == "taste" and row["scenes"] == []
+        assert owner("state")["scenes"] == []
         assert owner("detail", id=row["id"])["body"] == PROMPT
         assert owner("state")["links"][0]["lastHook"] > 0
         # Stop brings a candidate forward from the 45 s fallback to about 1.2 s.

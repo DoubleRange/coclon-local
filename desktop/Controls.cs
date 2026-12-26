@@ -47,7 +47,7 @@ namespace Coclon {
         protected static FontFamily Font(string key) {return (FontFamily)Application.Current.FindResource(key);}
         protected static readonly string[] Kinds={"judgment","memory","skill"};
         protected static string Kind(string k) {
-            return k=="judgment"?"生命叙事":k=="memory"?"知识库":k=="skill"?"技能":k=="archived"?"已归档":k=="settings"?"设置":k=="links"?"连接与项目":"待确认";
+            return k=="judgment"?"个人与偏好":k=="memory"?"知识库":k=="skill"?"技能":k=="archived"?"已归档":k=="settings"?"设置":k=="links"?"连接与项目":"待确认";
         }
         protected static string Scope(string k) {return k=="agents"?"已授权 Agent":k=="scene"?"指定场景":k=="project"?"仅本项目":"仅自己";}
         protected static string Status(string k){return k=="active"?"已保存":k=="archived"?"已归档":"待确认";}

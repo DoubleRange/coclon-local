@@ -179,3 +179,78 @@ test('revocation or switching off while deciding prevents forwarding',t=>{
   owner('revoke',link)
   assert.deepEqual(select(second,decision()),{})
 })
+
+test('vetoes and local-only requests are checked before task extraction',()=>{
+  for(const raw of ['这条不要外发。','本条不要把内容发给任何模型。','仅保存在本地，不要上传云端。','这份文件只在本机处理。',
+    '以后设计保持简洁。另外帮我做一份文档，不要发到云端。','请记住，这只在本地。','别外 发','请勿向第三方传送我的文字。',
+    'Keep this local.','Do not upload this.','Don’t send this to the model.','On-device only.'])
+    assert.equal(eligibleSnippet(raw),'',raw)
+  for(const raw of ['每次回答先说结论。','检索要限定最近五年，此外，经典作品除外。','以后帮我筛论文，另外，经典理论文章也不能破例。',
+    '以后检索只看顶刊，然后请标明每篇论文的发表年份。','我改主意了，查论文不再限制年份。','以后报告不要写得太长。'])
+    assert.equal(eligibleSnippet(raw),raw)
+  assert.equal(eligibleSnippet('以后回答先说结论。另外，帮我整理会议日程。'),'以后回答先说结论')
+})
+test('queue status follows just the current item, even when the model fails or the owner acts',t=>{
+  const {send,owner,select,input,finish,approve}=setup(t)
+  const stage=job=>owner('decisionStatus',job).stage
+  send(text)
+  const job=input()
+  assert.equal(stage(job),'deciding')
+  select(job,decision('skip'))
+  assert.equal(stage(job),'skipped')
+  send(text)
+  const failed=input()
+  finish(failed)
+  assert.equal(stage(failed),'failed')
+  send(text)
+  const good=input()
+  const selected=select(good,decision())
+  assert.equal(stage(good),'organizing')
+  const v=finish(selected,choice())
+  assert.equal(stage(good),'pending')
+  approve(v.id)
+  assert.deepEqual(owner('decisionStatus',good),{stage:'approved'})
+})
+test('pause cancels claimed, queued and in-flight results, persists, and cannot be bypassed by general settings',t=>{
+  const {owner,send,input,select,finish,since,state}=setup(t)
+  send(text)
+  const current=select(input(),decision())
+  send('这是一条还未发送的新消息。')
+  assert.throws(()=>owner('settings',{capturePaused:true}))
+  owner('pauseCapture',{paused:true})
+  assert.ok(state().settings.capturePaused)
+  owner('judgeMode',{since})
+  send(text)
+  assert.deepEqual(input(),{})
+  assert.deepEqual(finish(current,choice()),{})
+  owner('pauseCapture',{paused:false})
+  assert.deepEqual(input(),{})
+  send(text)
+  const b=input()
+  assert.equal(b.body,text)
+  assert.ok(owner('cancelDecision',b).sent)
+  assert.deepEqual(select(b,decision()),{})
+  assert.equal(owner('list',{status:'pending'}).count,0)
+})
+
+test('literal names have a stable private title even when the organizer invents sensitive labels',t=>{
+  const {owner,send,claim,finish}=setup(t)
+  const body='请记住我叫小橙。'
+  send(body)
+  const id=finish(claim(),choice('',{subtype:'profile',title:'隐私资料里的姓名'}))
+  const row=owner('detail',id)
+  assert.equal(row.title,'姓名')
+  assert.equal(row.body,body)
+  assert.equal(row.scope,'private')
+  assert.equal(row.status,'pending')
+})
+
+test('a recurring selection criterion cannot become a work method through the provider alone',t=>{
+  const {owner,send,claim,finish}=setup(t)
+  const body='以后投稿前筛选文献时，必须先检查期刊分区和发表年份。'
+  send(body)
+  const row=owner('detail',finish(claim(),choice(name,{title:'投稿前文献筛选',subtype:'method'})))
+  assert.equal(row.subtype,'preference')
+  assert.equal(row.body,body)
+  assert.equal(row.status,'pending')
+})
