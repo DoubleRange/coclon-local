@@ -4,25 +4,32 @@ import {mkdtempSync,rmSync} from 'node:fs'
 import {tmpdir} from 'node:os'
 import {join} from 'node:path'
 import {createLibrary} from '../lib/library.mjs'
-import {eligibleSnippet} from '../lib/decisions.mjs'
+import {eligibleSnippet,retentionChoice} from '../lib/decisions.mjs'
 import {interpret} from '../lib/semantic.mjs'
 
 const name='经济学顶刊文献初筛'
 const text='我希望检索经济学文献时，优先查看近期顶刊。'
-const choice=(scene=name,fields={})=>({action:'suggest',subtype:'preference',title:'顶刊筛选标准',body:text,scenes:scene?[scene]:[],...fields})
+const choice=(scene=name,fields={})=>({subtype:'preference',title:'顶刊筛选标准',body:text,scenes:scene?[scene]:[],...fields})
+const decision=(choice='keep',confidence=0.93,probabilities)=>{
+  const probs={keep:0.02,skip:0.02,uncertain:0.02}
+  probs[choice]=0.96
+  return {model:'decision-model',answers:{retain:{type:'choice',choice,confidence,probabilities:probabilities||probs}}}
+}
 function setup(t){
   const cwd=mkdtempSync(join(tmpdir(),'coclon-decisions-')),lib=createLibrary(cwd),owner=lib.owner
   const since=Date.now()-1
   const link=owner('connect',{name:'Codex',automatic:true,canRead:false,canPropose:true,allWorkspaces:true,client:'codex'})
   owner('rememberSetup',{id:link.id,client:'codex',localSession:true,eventsOnly:true})
   const send=prompt=>lib.captureLocal(link.id,{session_id:'one',cwd,hook_event_name:'UserPromptSubmit',prompt})
-  const claim=()=>owner('judgeJob',{since})
-  const finish=(job,result)=>owner('judgeFinish',{id:job.id,result})
+  const input=()=>owner('decisionInput',{since})
+  const select=(item,result)=>owner('decisionResult',{id:item.id,result})
+  const claim=()=>select(input(),decision())
+  const finish=(job,result)=>owner('finishOrganization',{id:job.id,result})
   const state=()=>owner('state')
   const approve=id=>owner('decide',{id,revision:1,scope:'private',action:'approve'})
   owner('judgeMode',{since})
   t.after(()=>{lib.close();rmSync(cwd,{recursive:true,force:true,maxRetries:4})})
-  return {send,owner,claim,finish,approve,link,cwd,since,state}
+  return {send,owner,input,select,claim,finish,approve,link,cwd,since,state}
 }
 test('no presets; a model decision precedes the popup, and confirmation alone creates the proposed scene',t=>{
   const {send,owner,claim,finish,state,approve}=setup(t)
@@ -58,11 +65,11 @@ test('no presets; a model decision precedes the popup, and confirmation alone cr
   assert.equal(owner('list',{status:'pending'}).count,0)
 })
 test('skip, rejected, stale and failed answers cannot create scenes or pending decisions',t=>{
-  const {send,owner,claim,finish,state,since,link}=setup(t)
+  const {send,owner,claim,input,select,finish,state,since,link}=setup(t)
   send('能比较一下两种做法吗？')
-  const skip=claim()
-  assert.ok(skip.id)
-  assert.equal(finish(skip,{action:'skip'}).applied,false)
+  const skip=input()
+  assert.deepEqual(Object.keys(skip).sort(),['body','id'])
+  assert.deepEqual(select(skip,decision('skip')),{})
   assert.deepEqual(finish(skip,choice()),{})
   send(text)
   const stale=claim()
@@ -98,7 +105,7 @@ test('personal inputs reach the judge alone, never link scenes or leave private 
 })
 test('privacy filters and bounded related scene names apply before transmission',t=>{
   const {owner,send,claim,state}=setup(t)
-  for(const raw of ['请记住我的密码 abc','我的电话是 123-456-7890','我叫林风，微信号是 linfoo','不要记住这句话','邮箱 a@example.org','D:\\Work\\notes.md','身份证号码123','我的联系地址是测试路','我有一串号码＋８６ １３９ １２３４ ５６７８','邮箱 test@example.com','我喜欢 A。'.repeat(400)]){
+  for(const raw of ['“我更喜欢钢琴声。”','用户表示我喜欢绿色。','请记住我的密码 abc','我的电话是 123-456-7890','我叫林风，微信号是 linfoo','不要记住这句话','邮箱 a@example.org','D:\\Work\\notes.md','身份证号码123','我的联系地址是测试路','我有一串号码＋８６ １３９ １２３４ ５６７８','邮箱 test@example.com','我喜欢 A。'.repeat(400)]){
     assert.equal(eligibleSnippet(raw),'')
     send(raw)
     assert.deepEqual(claim(),{})
@@ -133,4 +140,42 @@ test('multi-turn organizer accepts a granular activity beyond the former menu',(
   const info={action:'suggest',subtype:'taste',title:'界面保持简洁',topic:'界面信息密度',scene:'弹窗与页面主操作取舍',
     body:'我偏好界面只保留主要操作，把低频选项折叠起来。',indices:[1,2,3]}
   assert.equal(interpret(info,inputs).scene,info.scene)
+})
+
+test('only a valid confident keep authorizes the second request, a single time',t=>{
+  const {send,input,select,finish,owner}=setup(t)
+  for(const result of [null,decision('skip'),decision('uncertain'),decision('keep',0.01),decision('keep',0.8,{keep:0.48,skip:0.46,uncertain:0.06})]){
+    send('请记住我叫小橙。')
+    const first=input()
+    assert.ok(first.id)
+    assert.deepEqual(select(first,result),{})
+    assert.deepEqual(select(first,decision()),{})
+    assert.deepEqual(finish(first,choice()),{})
+  }
+  for(const result of [choice(),{...decision(),model:'fake'},decision('keep','1'),decision('keep',NaN),
+      decision('keep',0.9,{keep:0.2,skip:0.8,uncertain:0}),decision('keep',1,{keep:1,skip:1,uncertain:1})]){
+    assert.throws(()=>retentionChoice(result))
+  }
+  send(text)
+  const first=input()
+  assert.equal(finish(first,choice()).applied,false)
+  assert.deepEqual(select(first,decision()),{})
+  send(text)
+  const second=input()
+  assert.equal(select(second,decision()).body,text)
+  assert.deepEqual(select(second,decision()),{})
+  assert.equal(finish(second,null).applied,false)
+  assert.equal(owner('list',{status:'pending'}).count,0)
+})
+test('revocation or switching off while deciding prevents forwarding',t=>{
+  const {send,input,select,owner,link,since}=setup(t)
+  send(text)
+  const first=input()
+  owner('judgeMode',{since:0})
+  assert.deepEqual(select(first,decision()),{})
+  owner('judgeMode',{since})
+  send(text)
+  const second=input()
+  owner('revoke',link)
+  assert.deepEqual(select(second,decision()),{})
 })

@@ -22,7 +22,7 @@ namespace Coclon {
         readonly JavaScriptSerializer json=new JavaScriptSerializer();
         public ProviderCheck(){server.Start(1);}
         public void Dispose(){server.Stop();}
-        public Task Serve(int status=200,bool response=false,bool valid=true,bool semantic=false,string judge=null){
+        public Task Serve(int status=200,bool response=false,bool valid=true,bool semantic=false,string sceneName=null){
             return Task.Run(async ()=>{
                 using(var socket=await server.AcceptTcpClientAsync())using(var stream=socket.GetStream()){
                     Requests++;
@@ -44,7 +44,7 @@ namespace Coclon {
                     Sent=Encoding.UTF8.GetString(data);
                     string annotation=json.Serialize(new{title="模型识别的标题",subtype="taste",scenes=new[]{"视频创作"},scope="project",command="not-executed",body="此改写不能生效"});
                     if(semantic)annotation=json.Serialize(new{action="suggest",subtype="taste",scene="产品设计",topic="界面信息密度",title="界面保持简洁",body="我偏好界面只保留主要操作，把低频选项折叠起来。",indices=new[]{1,2,3},scope="agents",evidence="forged"});
-                    if(judge!=null)annotation=judge==""?json.Serialize(new{action="skip"}):json.Serialize(new{action="suggest",subtype="preference",title="补充实验的回复顺序",body="不要采用这个改写",scenes=new[]{judge},scope="agents"});
+                    if(sceneName!=null)annotation=json.Serialize(new{subtype="preference",title="补充实验的回复顺序",body="不要采用这个改写",scenes=new[]{sceneName},scope="agents"});
                     string payload=response?json.Serialize(new{output=new[]{new{type="message",content=new[]{new{type="output_text",text=annotation}}}}}):
                         json.Serialize(new{choices=new[]{new{message=new{content=annotation}}}});
                     if(!valid)payload="<html>invalid</html>";
@@ -191,16 +191,24 @@ namespace Coclon {
                     Checks.Press(Checks.Named(sheet,"稍后"));
                 });
                 await OpenRecord(row.S("id"));
-                model=new LocalModel(local.Address,"test",password){JudgeSince=DateTimeOffset.UtcNow.ToUnixTimeMilliseconds()-1};
+                model=new LocalModel(local.Address,"test",password){DecisionSince=DateTimeOffset.UtcNow.ToUnixTimeMilliseconds()-1,Workspace="test-only"};
                 model.Save();ReadModel();await ResetSemantic();
+                int decisions=0;
+                BailianDecision.Fixture=body=>{
+                    decisions++;
+                    bool keep=!body.Contains("模拟数据表格");
+                    var selection=new Map{{"type","choice"},{"choice",keep?"keep":"skip"},{"confidence",0.9},
+                        {"probabilities",new Map{{"keep",keep?0.96:0.02},{"skip",keep?0.02:0.96},{"uncertain",0.02}}}};
+                    return new Map{{"model","decision-model"},{"answers",new Map{{"retain",selection}}}};
+                };
                 const string granular="审稿回复中的补充实验";
                 string example="我希望审稿意见涉及补充实验时，先写结论再附表格。";
                 await Fire(multiLink,"UserPromptSubmit",example);
                 Checks.Assert((await db.Call("list",new{status="pending",query="先写结论再附表格"})).N("count")==0,"new input not pending before provider decision");
-                var consult=local.Serve(judge:granular);
-                await JudgeNext(model);await consult;
+                var consult=local.Serve(sceneName:granular);
+                await OrganizeNext(model);if(!consult.IsCompleted)throw new Exception("organizer not contacted");await consult;
                 await Reload();
-                Checks.Assert(local.Sent.Contains(example) && !local.Sent.Contains(Bundle.Home) && !state.A("scenes").Contains(granular),"model receives text and cannot create the proposed scene");
+                Checks.Assert(local.Sent.Contains(example) && !local.Sent.Contains("action") && !local.Sent.Contains(Bundle.Home) && !state.A("scenes").Contains(granular),"model receives text and cannot create the proposed scene");
                 var suggestion=(await db.Call("list",new{status="pending",query="先写结论再附表格"})).Rows("items").Single();
                 Inspect("确认建议",async sheet=>{
                     EditorCheck(sheet);
@@ -212,8 +220,8 @@ namespace Coclon {
                 await OpenRecord(suggestion.S("id"));
                 Checks.Assert(state.A("scenes").Contains(granular),"owner confirmation creates scene");
                 await Fire(multiLink,"UserPromptSubmit","我喜欢审稿回复中的补充实验先介绍结论，再写其他内容。");
-                consult=local.Serve(judge:granular);
-                await JudgeNext(model);await consult;
+                consult=local.Serve(sceneName:granular);
+                await OrganizeNext(model);if(!consult.IsCompleted)throw new Exception("organizer not contacted");await consult;
                 await Reload();
                 Checks.Assert(local.Sent.Contains("existing") && !local.Sent.Contains("先写结论再附表格"),"send existing names without previous text");
                 var reuse=(await db.Call("list",new{status="pending",query="再写其他内容"})).Rows("items").Single();
@@ -227,8 +235,10 @@ namespace Coclon {
                 await OpenRecord(reuse.S("id"));
                 Checks.Assert((await db.Call("detail",new{id=reuse.S("id")})).A("scenes").Length==0,"owner can skip a scene but keep material");
                 await Fire(multiLink,"UserPromptSubmit","请比较两个模拟数据表格。");
-                consult=local.Serve(judge:"");
-                await JudgeNext(model);await consult;
+                int organized=local.Requests;
+                await OrganizeNext(model);
+                Checks.Assert(decisions==3 && organized==local.Requests,"skip prevents organizer call");
+                BailianDecision.Fixture=null;
                 Checks.Assert((await db.Call("list",new{status="pending",query="模拟数据表格"})).N("count")==0,"model skip creates no pending item");
                 LocalModel.Clear();ReadModel();modelError="";await ResetSemantic();
                 Checks.Assert(!LocalModel.Exists && model==null,"provider settings removed");

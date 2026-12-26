@@ -2,7 +2,7 @@
 
 让不同的 AI Agent 用上你确认过的偏好、资料和技能。平时可可龙留在 Windows 托盘里，遇到值得留下的内容才会提醒你。
 
-**[下载 Windows x64 版](https://github.com/DoubleRange/coclon-local/releases/download/v1.8.0/coclon-local-1.8.0-windows-x64.zip)**　·　[版本与校验值](https://github.com/DoubleRange/coclon-local/releases/tag/v1.8.0)　·　[Agent 接入](docs/agents.md)　·　[English](README.en.md)
+**[下载 Windows x64 版](https://github.com/DoubleRange/coclon-local/releases/download/v1.9.0/coclon-local-1.9.0-windows-x64.zip)**　·　[版本与校验值](https://github.com/DoubleRange/coclon-local/releases/tag/v1.9.0)　·　[Agent 接入](docs/agents.md)　·　[English](README.en.md)
 
 <p align="center">
   <img src="docs/images/24-private.png" width="345" alt="后台提示是否要记住这个审美偏好，默认隐藏正文">
@@ -62,11 +62,15 @@ Codex 本机读取从开启时的文件末尾开始，覆盖本机各项目新�
 
 默认在本机检查技能目录，不需要 API 或对话事件。发现阶段只看目录和文件标记，提醒只显示数量。可在「设置 → 发现本机技能」关闭。更新需要重新确认，旧版保留。程序不运行技能脚本，也不会修改原文件。[支持的位置与限制](docs/agents.md)
 
-## 让模型先判断是否提醒
+## 百炼决策通过后，自动整理并提醒
 
-在「设置 → 自定义模型 API」勾选 **先由模型判断是否提醒和适用场景** 并确认发送范围。启用后，已开启提醒的新版客户端（含 Codex 本机读取）会将通过本机隐私过滤的新增输入片段交给主接口，**包括姓名、性格、经历和感悟**。普通任务也可能需要发给模型才能判断跳过。输入最多 1,400 个 UTF-16 单元。可附上最多 8 个相关的已有场景名称，不自动发送回复、历史正文、目录或附件。过滤可能漏判，服务商可能保留输入或收费。暂停提醒只暂停通知，关闭模型判断并保存或完全退出才能停止这条自动发送路径。
+在「设置 → 自定义模型 API」配置整理接口，勾选「百炼决策通过后，自动整理并提醒」。默认关闭。旧版同意的接口不会自动获得向百炼发送消息的权限。
 
-模型决定是否提醒。跳过、请求失败或超时不会生成新的待确认记录。想补记时可使用「上一条」。模型建议保留的条目先进入本机私有待确认区，正文沿用原话，可修改后确认。
+1. 使用当前 Windows 用户的 npm 全局安装 [百炼 CLI](https://www.npmjs.com/package/bailian-cli)，配置北京区工作空间和 API Key，登录控制台。为正式版 [decision-model](https://help.aliyun.com/zh/model-studio/decision-model-stable) 开启「免费额度用完即停」。保存时会检查免费余量和开关。额度有有效期，[按官方价格页为准](https://help.aliyun.com/zh/model-studio/model-pricing)。可可龙不代你修改计费设置。
+2. 本机先过滤密码、证件、联系方式、明确不要记录的消息等。之后把已接入 Agent 的新用户片段交给百炼做选择题，包括普通指令和个人自述。跳过、不确定、分数不足或请求失败，流程就此停止。
+3. 仅当百炼选择保留并通过校验，才将原话和最多 8 个相关场景名交给主接口整理。你会在可可龙看到私有建议。正文保留逐字片段，可以修改、忽略或确认。未确认不生效。判断漏掉时可从「上一条」手动补记。
+
+不自动发送 Agent 回复、历史、附件或目录。隐私过滤可能遗漏，服务商可能留存内容，整理接口可能收费。暂停通知只关闭弹窗。要停止自动发送，取消选项并保存，或退出可可龙。
 
 **场景没有预设菜单。** 模型按今后何时会再次用到这条资料，提议沿用已有名称或新建具体场景。比如「投稿前筛查文献」与「逐条回复审稿人」可以分别管理。个人自述和感悟不附加场景。点击「调整场景」可改名或选择其他场景，也能点「不加场景」。确认后记录和新名称才会一起生效。
 

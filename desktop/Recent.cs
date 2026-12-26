@@ -11,7 +11,7 @@ namespace Coclon {
         const string CodexNotice="读取本机 Codex 会话里从现在起新增的输入和最终回复。只在可可龙运行时读取，不回扫历史。\n\n最近一轮在内存中保留 30 分钟。只有你的输入会触发待确认建议。回复只供手动查看和整理。";
         async Task LocalCodex() {
             bool replacing=state.Rows("links").Any(l=>l.S("client")=="codex" && l.Yes("eventsOnly") && !l.Yes("localSession"));
-            if(!Confirm(this,CodexNotice+(model!=null && model.JudgeSince>0?"\n\n符合条件的新输入（含个人自述）及相关场景名将发给 "+model.Host+" 判断是否提醒。":"")+(replacing?"\n\n同时移除可可龙写入的旧 Codex 提醒命令。":""),"开启本机读取"))return;
+            if(!Confirm(this,CodexNotice+(model!=null && model.DecisionSince>0?"\n\n敏感信息过滤后的新输入（含个人自述）会交给百炼判断。仅入选片段和相关场景名发给 "+model.Host+" 整理。":"")+(replacing?"\n\n同时移除可可龙写入的旧 Codex 提醒命令。":""),"开启本机读取"))return;
             await db.Call("localCodex",new{confirm=true});
             await Reload(true);Say("已开启，下一条新消息会出现在「上一条」");
         }

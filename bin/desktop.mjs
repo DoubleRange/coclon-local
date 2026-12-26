@@ -63,10 +63,7 @@ try {
     try {
       const {op,args} = JSON.parse(line)
       let value = op==='rankTick'?await ranking.poll(args||{}):dispatch(op,args||{})
-      if(op==='sceneChoices'||(op==='judgeJob'&&value.id)){
-        const body=op==='judgeJob'?value.body:args.body
-        value.names=await ranking.related(body,value.names)
-      }
+      if(op==='sceneChoices')value.names=await ranking.related(args.body,value.names)
       if (op==='connect') {
         pending=undefined
         try {

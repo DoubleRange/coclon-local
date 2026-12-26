@@ -2,7 +2,7 @@
 
 Keep your preferences, reference material and skills on Windows. An agent can suggest a change. You decide what to save, what to edit and which agents can read the result.
 
-**[Download for Windows x64](https://github.com/DoubleRange/coclon-local/releases/download/v1.8.0/coclon-local-1.8.0-windows-x64.zip)** · [Release and checksum](https://github.com/DoubleRange/coclon-local/releases/tag/v1.8.0) · [简体中文](README.md)
+**[Download for Windows x64](https://github.com/DoubleRange/coclon-local/releases/download/v1.9.0/coclon-local-1.9.0-windows-x64.zip)** · [Release and checksum](https://github.com/DoubleRange/coclon-local/releases/tag/v1.9.0) · [简体中文](README.md)
 
 After upgrading, open **连接与项目 → 更新提醒** to update existing reminder-only commands. Review the listed clients and reapprove the updated commands in each client. Tool permissions remain unchanged.
 
@@ -41,7 +41,9 @@ Open **技能** to see existing skills from supported local directories. Select 
 
 ## Optional model decisions and flexible scenes
 
-With **先由模型判断是否提醒和适用场景** enabled under model settings, the primary provider decides whether to suggest an entry before a reminder appears. Each eligible new user snippet (up to 1,400 UTF-16 units, including personal statements and ordinary requests) may be sent automatically with up to eight relevant scene names from confirmed records. Replies, attachments, other records and directory metadata are excluded. Filters can miss sensitive data. Providers may retain requests or charge for them. Pausing notifications does not stop requests. Turn off the option and save, or quit the desktop app.
+Enable **百炼决策通过后，自动整理并提醒** only if you want a two-stage cloud workflow. Install the official [Bailian CLI](https://www.npmjs.com/package/bailian-cli) globally with npm on Windows. Sign in and configure a Beijing workspace API key. Enable automatic stop at the free quota limit for [decision-model](https://help.aliyun.com/zh/model-studio/decision-model-stable). Saving requires a positive balance and automatic stop. The trial expires. Previous provider consent does not opt you in.
+
+After local privacy checks, new user excerpts from enabled connections, including routine commands and personal statements, go to Bailian for a structured keep, skip or uncertain decision. Only a validated keep passes the excerpt and up to eight relevant scene names to the primary organizer. No automatic forwarding of responses, attachments, directory metadata or chat history. Filters can miss sensitive data. Providers may retain requests and the organizer can incur costs. Pausing notifications does not stop requests. Disable the option and save, or quit the app.
 
 The reviewer can reuse, create, edit or remove a scene. No fixed scene menu is seeded. The original excerpt is kept for review. Skipped inputs and failed requests do not create proposals. A proposed label enters the active scene list only upon approval. Personal records have no scenes. This option is separate from the local-first reminder modes below.
 

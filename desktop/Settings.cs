@@ -34,7 +34,7 @@ namespace Coclon {
             view.Children.Add(ListLine(Txt("免打扰时段"),setQuiet,6));
             view.Children.Add(Space(Heading("识别",19),20,0,11));
             view.Children.Add(Line(0,0));
-            var api=Go(model==null?"仅本机":Flat(model.Model,26)+(model.JudgeSince>0?" · 模型先判断":model.AutoRoute?" · 后台归类":model.Multi?" · 多轮识别":model.Since>0?" · 按需整理":" · 手动使用"),ModelSettings,"muted","ChevronRight");
+            var api=Go(model==null?"仅本机":Flat(model.Model,26)+(model.DecisionSince>0?" · 百炼决策":model.AutoRoute?" · 后台归类":model.Multi?" · 多轮识别":model.Since>0?" · 按需整理":" · 手动使用"),ModelSettings,"muted","ChevronRight");
             Id(api,"configure-model","自定义模型 API");
             view.Children.Add(ListLine(Txt("自定义模型 API"),api));
             var second=Go(secondModel==null?"添加":ModelLabel(secondModel),()=>ModelSettings(true),"muted","ChevronRight");
@@ -49,10 +49,10 @@ namespace Coclon {
                 await Reload(true);
             });};
             view.Children.Add(ListLine(Col(Txt("暂存其他 Agent 的上一条"),Hint("仅适用于已接入的新版事件，回复视客户端支持而定。")),recentToggle));
-            if(model!=null && model.JudgeSince>0) {
-                view.Children.Add(Hint(modelError!=""?modelError:"由 "+ModelLabel(model)+" 判断是否提醒，确认后才加入资料与场景。"));
+            if(model!=null && model.DecisionSince>0) {
+                view.Children.Add(Hint(modelError!=""?modelError:"百炼先判断，"+ModelLabel(model)+" 整理入选内容。你确认后才保存。"));
             }else if(rankState=="ready")view.Children.Add(Hint("已启用本机提醒排序。"));
-            if(rankState=="error" || (rankState=="missing" && model!=null && model.Multi))
+            if((model==null || model.DecisionSince==0) && (rankState=="error" || (rankState=="missing" && model!=null && model.Multi)))
                 view.Children.Add(Hint("本机排序模型不可用。仅提醒明确表达的内容，多轮识别已暂停。"));
             var discover=new CheckBox{IsChecked=Settings.Yes("skillDiscovery"),VerticalAlignment=VerticalAlignment.Center};
             Id(discover,"discover-skills","发现本机技能");
@@ -72,7 +72,7 @@ namespace Coclon {
             var folder=Btn("打开文件夹",()=>OpenFolder(Bundle.Home),"muted","FolderOpen");
             view.Children.Add(ListLine(Txt("资料目录"),folder,7));
             var quit=Btn("退出可可龙",Quit,"muted");Id(quit,"quit");
-            var license=Tiny("可可龙  1.8.0",()=>OpenFolder(System.IO.Path.Combine(Bundle.Runtime,"vendor")),"Info");
+            var license=Tiny("可可龙  1.9.0",()=>OpenFolder(System.IO.Path.Combine(Bundle.Runtime,"vendor")),"Info");
             license.ToolTip="查看开源组件许可";
             view.Children.Add(Space(Apart(AtLeft(license),quit),20));
         }

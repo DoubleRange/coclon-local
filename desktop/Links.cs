@@ -42,7 +42,7 @@ namespace Coclon {
         }
         async Task EnableReminders(Map[] choices,bool update=false) {
             var names=String.Join("、",choices.Select(c=>c.S("name")));
-            string remote=model!=null && model.JudgeSince>0?"\n\n已开启模型判断。通过隐私筛选的输入（含个人自述）和相关场景名会自动发给 "+model.Host+"。":model!=null && model.AutoRoute?"\n\n后台判断项目已启用，筛中的单条建议会自动发给 "+model.Host+"。":"";
+            string remote=model!=null && model.DecisionSince>0?"\n\n通过隐私筛选的输入（含个人自述）会发给百炼判断。仅入选片段和相关场景名发给 "+model.Host+" 整理。":model!=null && model.AutoRoute?"\n\n后台判断项目已启用，筛中的单条建议会自动发给 "+model.Host+"。":"";
             var prompt=update?"更新以下提醒？\n\n"+names+"\n\n只更新已开启的提醒程序，权限和范围保持不变。请重启客户端，并按提示重新审核命令。":
                 "为 "+names+" 开启跨项目提醒？\n\n今后各本机项目的新输入会交给可可龙在本机筛选。只在桌面提醒，不回看历史，不给 Agent 添加工具或读取权限。";
             bool localCodex=!update && state.M("recent").Yes("available") && choices.Any(c=>c.S("id")=="codex");
@@ -227,7 +227,7 @@ namespace Coclon {
                 if(!enabled)hook.IsChecked=false;
                 field.Visibility=hook.IsChecked==true?Visibility.Visible:Visibility.Collapsed;
                 note.Text=KeyOf(client)=="other"?"这个客户端仅使用 MCP 工具。":
-                  "仅在本机筛选，项目自动判断，不回看历史。";
+                  model!=null && model.DecisionSince>0?"百炼接收过滤后的新输入，入选后再交给整理接口。":"仅在本机筛选，项目自动判断，不回看历史。";
                 sceneField.IsEnabled=canRead.IsChecked==true;
                 win.Height=Math.Min(SystemParameters.WorkArea.Height-40,hook.IsChecked==true?614:553);
             };
