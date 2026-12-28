@@ -121,6 +121,20 @@ namespace Coclon {
             await Checks.Until(()=>!ticking,"desktop confirmation of the rendered notification");
             Checks.Press(Checks.Named(popup,"稍后"));
             Checks.Assert(popup==null && (await db.Call("list",new{status="pending"})).N("count")==1,"A6 later preserves pending");
+            var fullBody="我慢慢意识到，给自己留一点空白很重要。\n\n"+
+                String.Concat(Enumerable.Repeat("日程排得太满，就很难静下来想清楚今天最重要的事。",15))+
+                "\n最后，给每次选择留出余地。";
+            Notify(new Map{{"count",1},{"kind","judgment"},{"subtype","insight"},{"preview",fullBody},{"fullPreview",true}},false);
+            await Checks.Shot(popup,"full-preview-long");
+            var previewReader=Checks.Find<ScrollViewer>(popup,"reminder-content");
+            var paragraph=(TextBlock)previewReader.Content;
+            Checks.Assert(paragraph.Text==fullBody && previewReader.ScrollableHeight>0 && previewReader.ScrollableWidth==0 &&
+                InsideView(Checks.Find<Button>(popup,"review-alert"),popup) && popup.ActualHeight<SystemParameters.WorkArea.Height,
+                "Full reminder wraps and scrolls without truncation and keeps review visible");
+            previewReader.ScrollToEnd();previewReader.UpdateLayout();
+            Checks.Assert(previewReader.VerticalOffset>0 && !popup.IsActive,"Full reminder reaches the last line without taking focus");
+            await Checks.Shot(popup,"full-preview-end");
+            popup.Close();
             await db.Call("settings",new{showText=true});
             var suggestion=await Tool(agent,"propose",new{kind="judgment",subtype="taste",title="生活短片的声音",body="生活短片转场时，保留自然的现场声，少用电子音效。",scenes=new[]{"视频创作"},evidence="只用于核对的片段。"});
             var quick=new Map{{"count",1},{"kind","judgment"},{"subtype","taste"},{"scenes",new object[]{"视频创作"}},{"preview","生活短片转场时，保留自然的现场声，少用电子音效。"},

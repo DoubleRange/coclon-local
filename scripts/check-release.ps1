@@ -102,7 +102,14 @@ function Invoke-TrialHandoff {
     param([string]$FolderPath,[string]$Mode)
     if($Mode -ne 'handoff'){
         Invoke-TrialButton 'nav-settings'
-        Switch-TrialCheckbox 'show-text'
+        $selector=Get-TrialControl 'show-text'
+        $list=$selector.GetCurrentPattern([System.Windows.Automation.ExpandCollapsePattern]::Pattern)
+        $list.Expand()
+        $items=$selector.FindAll($desc,[System.Windows.Automation.PropertyCondition]::new(
+            $element::ControlTypeProperty,[System.Windows.Automation.ControlType]::ListItem))
+        if($items.Count -ne 3 -or $items[1].Current.Name -ne '简短预览' -or $items[2].Current.Name -ne '完整显示'){throw 'Unknown preview options'}
+        $index=if($Mode -eq 'short-name'){2}else{1}
+        $items[$index].GetCurrentPattern([System.Windows.Automation.SelectionItemPattern]::Pattern).Select()
         Start-Sleep -Milliseconds 200
     }
     Invoke-TrialButton 'nav-links'
@@ -153,14 +160,17 @@ function Invoke-TrialHandoff {
         $expected=if($Mode -eq 'short-name'){'我叫小周'}else{'我慢慢意识到，允许停顿会给彼此更多思考空间。'}
         if($Mode -eq 'short-name'){$script:deliveryMs=$submitted.ElapsedMilliseconds}
         $popupFound=$false
+        $nameVisible=$false
         foreach($window in $element::RootElement.FindAll($children,$script:onlyTrial)){
             if($window.Current.Name -ne '可可龙提醒'){continue}
             $popupFound=$true
             foreach($el in $window.FindAll($desc,[System.Windows.Automation.Condition]::TrueCondition)){
-                if($el.Current.Name -match '停顿|小周|仅自己保存'){throw 'Sensitive preview shown'}
+                if($el.Current.Name -match '停顿|仅自己保存'){throw 'Unexpected disclosure or unreviewed save'}
+                if($el.Current.Name -eq $expected){$nameVisible=$true}
             }
         }
         if(!$popupFound){throw 'Missing reminder window'}
+        if($Mode -eq 'short-name' -and !$nameVisible){throw 'Opted-in full name preview not shown'}
         Invoke-TrialButton 'review-alert'
         $edit=Get-TrialControl 'edit-body'
         if($edit.GetCurrentPattern([System.Windows.Automation.ValuePattern]::Pattern).Current.Value.Trim() -ne $expected){throw 'Unexpected personal suggestion'}
@@ -173,7 +183,7 @@ function Invoke-TrialHandoff {
         & python -B $tool $FolderPath 'private'
         if($LASTEXITCODE -ne 0){throw 'Personal content leaked'}
         if($Mode -eq 'short-name'){
-            Write-Output "PASS explicit short name with no Stop, hidden preview and private review. Test client start to visible review button $script:deliveryMs ms"
+            Write-Output "PASS explicit short name with no Stop, full preview and private review. Test client start to visible review button $script:deliveryMs ms"
         }else{Write-Output "PASS hidden personal preview, locked private scope. Stop return to button $script:deliveryMs ms"}
         return
     }

@@ -49,13 +49,22 @@ namespace Coclon {
             if(m.Yes("multi"))title="有个习惯值得记住吗？";
             if(local)title="发现 "+total+" 项本机技能";
             var question=Heading(title,20);
-            string preview=total>1?"已合并同一时段的建议，方便你一起核对。":
-                m.S("preview")!=""?m.S("preview"):"为保护隐私，正文已隐藏。点击查看后再决定。";
-            if(m.Yes("organize"))preview=(m.Yes("multi")?"3 条相关输入":"1 条新输入")+"，点击整理才会发给模型。";
-            if(local)preview="确认后才会加入技能库。";
-            var body=Txt(Flat(preview,112),14.5,"ink");
-            if(preview.Length>=22 && preview.Length<30)body.MaxWidth=282;
+            bool full=m.Yes("fullPreview") && m.S("preview")!="";
+            string preview=full?m.S("preview"):total>1?"已合并同一时段的建议，方便你一起核对。":
+                m.S("preview")!=""?m.S("preview"):"已按设置隐藏正文。";
+            if(!full && m.Yes("organize"))preview=(m.Yes("multi")?"3 条相关输入":"1 条新输入")+"，点击整理才会发给模型。";
+            if(!full && local)preview="确认后才会加入技能库。";
+            var body=Txt(full?preview:Flat(preview,112),14.5,"ink");
+            if(!full && preview.Length>=22 && preview.Length<30)body.MaxWidth=282;
             body.HorizontalAlignment=HorizontalAlignment.Left;
+            FrameworkElement content=body;
+            if(full){
+                var reader=Scroll(body);
+                reader.MaxHeight=Math.Max(48,Math.Min(272,SystemParameters.WorkArea.Height-275));
+                Id(reader,"reminder-content","提醒正文");
+                content=reader;
+                if(preview.Length>112 || total>1 || preview.Contains("\n"))timer.Interval=TimeSpan.FromSeconds(60);
+            }
             Button secondary=null;
             var actions=Row();
             if(example) {
@@ -74,9 +83,11 @@ namespace Coclon {
                 }
             }
             string context=example?"示例内容，仅供预览":total>1?"待确认":m.Join("scenes")==""?Kind(m.S("kind"))+"  ·  "+type:type+"  ·  "+m.Join("scenes");
+            if(full && m.Yes("organize"))context="点「整理并查看」才会发送给模型";
+            if(full && local)context="确认后才会加入技能库";
             var buttons=Apart(secondary==null?(FrameworkElement)new Border():AtLeft(secondary),Right(actions));
             if(secondary!=null)secondary.Padding=new Thickness(2,4,9,4);
-            var group=Col(top,Line(7,10),Space(question,0,0,6),body,local?null:Space(One(context,13,"pine"),8),Line(12,10),buttons);
+            var group=Col(top,Line(7,10),Space(question,0,0,6),content,local&&!full?null:Space(One(context,13,"pine"),8),Line(12,10),buttons);
             Mount(group,new Thickness(18,9,18,13));
         }
         void Mount(FrameworkElement group,Thickness padding) {
@@ -300,7 +311,7 @@ namespace Coclon {
         }
         void PreviewAlert() {
             Notify(new Map{{"count",1},{"kind","judgment"},{"subtype","taste"},
-                {"preview","生活短片转场时，保留自然的现场声，少用电子音效。"}},true);
+                {"fullPreview",Settings.Yes("fullPreview")},{"preview",Settings.Yes("showText")?"生活短片转场时，保留自然的现场声，少用电子音效。":""}},true);
         }
     }
 }

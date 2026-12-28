@@ -222,6 +222,24 @@ test('a deferred batch rechecks expiry, revocation, changed mind and settings be
   }
 })
 
+test('full reminders show selected inputs only on the desktop, without consuming or sending them',t=>{
+  const {feed,claim,owner,since,emit}=setup(t)
+  emit('把会议时间改成明天下午。')
+  feed()
+  const {id}=claim()
+  owner('semanticHold',{id,indices:[1,2,3]})
+  owner('settings',{showText:true,fullPreview:true})
+  const hidden=owner('tick',{allowAlert:false})
+  assert.ok(!hidden.alert && !hidden.ready.preview)
+  const {alert,ready}=owner('tick',{allowAlert:true})
+  assert.equal(ready.preview,undefined)
+  assert.ok(texts.every(text=>alert.preview.includes(text)))
+  assert.ok(!alert.preview.includes('会议时间'))
+  assert.equal(alert.organize,true)
+  assert.equal(owner('list',{}).count,0)
+  assert.deepEqual(owner('semanticTake',{id,since}).turns,texts)
+})
+
 test('a failed request may be retried explicitly without another popup',t=>{
   const {feed,claim,step,owner,since}=setup(t)
   feed()

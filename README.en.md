@@ -2,7 +2,9 @@
 
 Keep your preferences, reference material and skills on Windows. An agent can suggest a change. You decide what to save, what to edit and which agents can read the result.
 
-**[Download for Windows x64](https://github.com/DoubleRange/coclon-local/releases/download/v1.11.0/coclon-local-1.11.0-windows-x64.zip)** · [Release and checksum](https://github.com/DoubleRange/coclon-local/releases/tag/v1.11.0) · [简体中文](README.md)
+**[Download for Windows x64](https://github.com/DoubleRange/coclon-local/releases/download/v1.11.1/coclon-local-1.11.1-windows-x64.zip)** · [Release and checksum](https://github.com/DoubleRange/coclon-local/releases/tag/v1.11.1) · [简体中文](README.md)
+
+In 1.11.1, **设置 → 后台提醒 → 提醒正文 → 完整显示** lets desktop reminders show full text, including personal entries. Long content scrolls inside the reminder. Agent permissions stay unchanged. The default still hides personal text.
 
 After upgrading, open **连接与项目 → 更新提醒** to update existing reminder-only commands. Review the listed clients and reapprove the updated commands in each client. Tool permissions remain unchanged.
 

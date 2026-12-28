@@ -18,20 +18,24 @@ namespace Coclon {
             Id(pause,"pause-capture");
             view.Children.Add(ListLine(Col(Txt(Paused?"采集和自动发送已暂停":"采集和自动发送"),Hint(Paused?"恢复后只处理新消息。":"暂停会清除临时预览和未发送的任务。")),pause,4));
             var alerts=new CheckBox{IsChecked=Settings.Yes("alerts"),VerticalAlignment=VerticalAlignment.Center};
-            var preview=new CheckBox{IsChecked=Settings.Yes("showText"),VerticalAlignment=VerticalAlignment.Center};
-            Id(alerts,"alerts","允许提醒");Id(preview,"show-text","显示建议正文");
+            var preview=Select(new[]{new Choice("hidden","隐藏正文"),new Choice("short","简短预览"),new Choice("full","完整显示")},
+                Settings.Yes("fullPreview")?"full":Settings.Yes("showText")?"short":"hidden");
+            preview.Width=130;
+            Id(alerts,"alerts","允许提醒");Id(preview,"show-text","提醒正文");
             RoutedEventHandler onAlerts=async delegate{await Guard(async()=>{
                 await db.Call("settings",new{alerts=alerts.IsChecked==true,pausedUntil=0});if(popup!=null)popup.Close();await Reload(true);
             });};
-            RoutedEventHandler onPreview=async delegate{await Guard(async()=>{
-                await db.Call("settings",new{showText=preview.IsChecked==true});if(popup!=null)popup.Close();await Reload(true);
+            preview.SelectionChanged+=async delegate{await Guard(async()=>{
+                string mode=KeyOf(preview);
+                if(popup!=null)popup.Close();
+                await db.Call("settings",new{showText=mode!="hidden",fullPreview=mode=="full"});
+                await Reload(true);
             });};
             alerts.Checked+=onAlerts;alerts.Unchecked+=onAlerts;
-            preview.Checked+=onPreview;preview.Unchecked+=onPreview;
             var until=Settings.N("pausedUntil");
             var note=until>DateTimeOffset.UtcNow.ToUnixTimeMilliseconds()?"  ·  已静音至 "+Settings.Time("pausedUntil"):"";
             view.Children.Add(Space(Apart(Col(Txt("允许提醒"+note),Hint("关闭只静音，不改变采集和发送。")),alerts),2,1,4));
-            view.Children.Add(Space(Apart(Col(Txt("显示建议正文"),Hint("个人资料、性格和感悟等私人内容始终隐藏。")),preview),5,1,4));
+            view.Children.Add(Space(Apart(Col(Txt("提醒正文"),Hint("完整显示包括个人资料和感悟。长文可在弹窗内滚动。")),preview),5,1,4));
             var quiet=Settings.N("quietStart")<0?"未设置":Hour(Settings.N("quietStart"))+" – "+Hour(Settings.N("quietEnd"));
             var setQuiet=Go(quiet,QuietHours,"muted","ChevronRight");Id(setQuiet,"quiet-hours","免打扰时段");
             view.Children.Add(ListLine(Txt("免打扰时段"),setQuiet,6));
@@ -89,7 +93,7 @@ namespace Coclon {
             var folder=Btn("打开文件夹",()=>OpenFolder(Bundle.Home),"muted","FolderOpen");
             view.Children.Add(ListLine(Txt("资料目录"),folder,7));
             var quit=Btn("退出可可龙",Quit,"muted");Id(quit,"quit");
-            var license=Tiny("可可龙  1.11.0",()=>OpenFolder(System.IO.Path.Combine(Bundle.Runtime,"vendor")),"Info");
+            var license=Tiny("可可龙  1.11.1",()=>OpenFolder(System.IO.Path.Combine(Bundle.Runtime,"vendor")),"Info");
             license.ToolTip="查看开源组件许可";
             view.Children.Add(Space(Apart(AtLeft(license),quit),20));
         }

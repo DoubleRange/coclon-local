@@ -367,7 +367,8 @@ namespace Coclon {
             var center=Empty(linked&&!connected?"Plug":"Inbox",lead,note,actions);
             view.Children.Add(center);
             view.Children.Add(Line(Height<640?39:Math.Max(76,(Height-454)*0.46),19));
-            var text=Txt(Paused?"不自动处理新消息，仍可手动编辑。":"关闭窗口后仍在托盘运行。个人资料和感悟的提醒不显示正文。",13,"fade");
+            var text=Txt(Paused?"不自动处理新消息，仍可手动编辑。":"关闭窗口后仍在托盘运行。"+
+                (Settings.Yes("fullPreview")?"提醒会显示完整正文，包括个人资料。":Settings.Yes("showText")?"提醒仅预览简短内容，个人资料保持隐藏。":"提醒已隐藏正文。"),13,"fade");
             var prompt=Apart(Col(One("后台提醒",14,"ink",true),Space(text,5)),Btn("提醒设置",async ()=>await Guard(()=>ShowPage("settings")),"plain","Settings2"));
             view.Children.Add(prompt);
         }

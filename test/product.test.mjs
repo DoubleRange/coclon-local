@@ -209,6 +209,42 @@ test('quiet hours span midnight and pending is durable across restarts, preview 
   assert.equal(next.alert.subtype,'insight')
 })
 
+test('full previews persist and include personal, long and grouped bodies without approval or disclosure to agents',t=>{
+  const {lib,open,grant,owner,client}=temp(t)
+  const old=Date.now
+  let now=old()
+  Date.now=()=>now
+  t.after(()=>{Date.now=old})
+  assert.equal(owner('state').settings.fullPreview,false)
+  owner('settings',{showText:true,fullPreview:true})
+  const text='我慢慢意识到，'+('留给自己一些空白。'.repeat(30))+'\n末尾这句也要完整。'
+  const suggestion=client.propose({kind:'judgment',title:'暂停的价值',subtype:'insight',body:text,evidence:'不能显示的备注'})
+  lib.close()
+  const next=open(), read=next.owner, agent=next.bind(grant.token)
+  assert.equal(read('state').settings.fullPreview,true)
+  now+=61000
+  const alert=read('tick',{allowAlert:true}).alert
+  assert.equal(alert.preview,text)
+  assert.equal(alert.fullPreview,true)
+  assert.equal(alert.canSave,false)
+  assert.ok(!JSON.stringify(alert).includes('不能显示的备注'))
+  assert.equal(read('detail',suggestion).status,'pending')
+  assert.deepEqual(agent.recall({query:'空白'}),[])
+  const profile={kind:'judgment',title:'名字',subtype:'profile',body:'我叫小橙'}
+  agent.propose(profile)
+  agent.propose({...note,body:'一份分行的笔记。\n下一行。'})
+  now+=61000
+  const group=read('tick',{allowAlert:true}).alert
+  assert.equal(group.count,2)
+  assert.ok(group.preview.includes(profile.body) && group.preview.includes('一份分行的笔记。\n下一行。'))
+  assert.equal(group.canSave,false)
+  read('settings',{showText:false})
+  assert.equal(read('settings',{showText:true}).fullPreview,false)
+  agent.propose({...profile,body:'我叫小梅'})
+  now+=61000
+  assert.equal(read('tick',{allowAlert:true}).alert.preview,'')
+})
+
 test('a hidden or truncated preview is never used for a single-click decision',t=>{
   const {owner,client}=temp(t)
   const old=Date.now
