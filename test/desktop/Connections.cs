@@ -35,6 +35,71 @@ namespace Coclon {
             if(!PostMessage(ok,Click,IntPtr.Zero,IntPtr.Zero))throw new Exception("could not confirm removal");
         }
 
+        async Task CheckBulkContext() {
+            if(!Bundle.Isolated)throw new InvalidOperationException();
+            var original=state.Rows("links").Select(l=>l.S("id")).ToArray();
+            var launch=Checks.Find<Button>(this,"enable-context");
+            Inspect("开启上下文",async sheet=>{
+                var apply=Checks.Find<Button>(sheet,"apply-context");
+                var checks=Checks.Tree<CheckBox>(sheet).Where(c=>c.IsVisible).ToArray();
+                Checks.Assert(checks.Length==3 && checks.All(c=>c.IsChecked==true) && InsideView(apply,sheet),
+                    "context shows only detected clients with one review");
+                await Checks.Shot(sheet,"context-grant");
+                foreach(var check in checks)check.IsChecked=false;
+                Checks.Assert(!apply.IsEnabled,"context disallows empty selection");
+                sheet.Close();
+            });
+            Checks.Press(launch);
+            Checks.Assert((await db.Call("state")).Rows("links").Length==3,"cancelled context creates no connections");
+            Inspect("开启上下文",sheet=>{
+                Checks.Find<CheckBox>(sheet,"context-dsh").IsChecked=false;
+                Checks.Press(Checks.Find<Button>(sheet,"apply-context"));
+                return Task.CompletedTask;
+            });
+            Checks.Press(launch);
+            await Checks.Until(()=>state.Rows("links").Length==5,"context grants available");
+            var readers=state.Rows("links").Where(l=>l.Yes("canRead")).ToArray();
+            Checks.Assert(readers.Length==2 && readers.All(l=>l.S("client")!="dsh" && l.Yes("installed") &&
+                !l.Yes("canPropose") && !l.Yes("discovery") && l.A("scenes").Length==0),"context only grants read for selected clients");
+            foreach(var reader in readers)Checks.Find<Button>(this,"manage-"+reader.S("id"));
+            foreach(var id in original)Checks.Find<Button>(this,"manage-"+id);
+            feedback.Visibility=Visibility.Collapsed;
+            await Checks.Shot(this,"context-paired");
+            var shared=await db.Call("save",new{title="资料授权测试",body="排版时使用二级标题。",kind="judgment",
+                subtype="preference",scope="agents",projectId=DefaultProject,confirmedReaders=new[]{readers[0].S("id")}});
+            Inspect("编辑记录",async sheet=>{
+                var option=Checks.Find<CheckBox>(sheet,"add-reader-"+readers[1].S("id"));
+                Checks.Assert(option.IsVisible && option.IsChecked==false &&
+                    AutomationProperties.GetName(option).Contains(readers[1].S("name")),"new reader named and initially excluded");
+                option.IsChecked=true;
+                await Checks.Shot(sheet,"context-add-reader");
+                Checks.Press(Checks.Find<Button>(sheet,"commit"));
+            });
+            await Edit(shared,null);
+            var revised=await db.Call("detail",new{id=shared.S("id")});
+            Checks.Assert(revised.A("readers").Length==2,"owner can confirm another reader without unsharing");
+            var restored=await db.Call("decide",new{id=shared.S("id"),revision=revised.N("revision"),action="undo"});
+            Checks.Assert(restored.A("readers").Length==1,"undo restores previous readers");
+            var archived=await db.Call("decide",new{id=shared.S("id"),revision=restored.N("revision"),action="archive"});
+            await db.Call("decide",new{id=shared.S("id"),revision=archived.N("revision"),action="delete",confirm=true});
+            feedback.Visibility=Visibility.Collapsed;
+            Inspect("开启上下文",sheet=>{
+                Checks.Assert(Checks.Tree<CheckBox>(sheet).Count(c=>c.IsVisible)==1 &&
+                    Checks.Find<CheckBox>(sheet,"context-dsh").IsChecked==true,"context skips existing readers");
+                sheet.Close();
+                return Task.CompletedTask;
+            });
+            Checks.Press(Checks.Find<Button>(this,"enable-context"));
+            foreach(var reader in readers){
+                var id=reader.S("id");
+                await db.Call("detachClient",new{id,confirm=true});
+                await db.Call("revoke",new{id});
+            }
+            await Reload(true);
+            Checks.Assert(state.Rows("links").Length==3 && state.Rows("links").All(l=>
+                l.Yes("eventsOnly") && original.Contains(l.S("id"))),"context removal leaves reminders unchanged");
+        }
+
         async Task ConnectedClient(string key,string label,params string[] files) {
             Checks.Assert(Bundle.Isolated,"temporary "+key+" profile");
             Inspect("连接 Agent",async setup=>{

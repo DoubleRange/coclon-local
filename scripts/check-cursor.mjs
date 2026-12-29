@@ -1,11 +1,11 @@
 // Windows Cursor CLI smoke test. Only local, synthetic sessions.
-// Usage: node scripts/check-cursor.mjs <official extracted dist-package folder>
+// Usage: node scripts/check-cursor.mjs <official extracted dist-package folder> [--context]
 import {createServer,connect} from 'node:net'
 import http from 'node:http'
 import h2 from 'node:http2'
 import assert from 'node:assert/strict'
 import {spawn} from 'node:child_process'
-import {mkdtempSync,mkdirSync,rmSync,realpathSync,existsSync} from 'node:fs'
+import {mkdtempSync,mkdirSync,rmSync,realpathSync,existsSync,writeFileSync} from 'node:fs'
 import {tmpdir} from 'node:os'
 import {fileURLToPath} from 'node:url'
 import {createInterface} from 'node:readline'
@@ -13,6 +13,8 @@ import {join,dirname,basename,resolve} from 'node:path'
 import {once} from 'node:events'
 import {setTimeout as wait} from 'node:timers/promises'
 import {gunzipSync} from 'node:zlib'
+import {checkContextReader} from './check-context-reader.mjs'
+const contextOnly=process.argv[3]==='--context'
 
 const distribution=resolve(process.argv[2]||'.local/cursor/dist-package')
 assert.ok(existsSync(join(distribution,'node.exe'))&&existsSync(join(distribution,'index.js')),'Pass the extracted Cursor Windows CLI folder')
@@ -102,7 +104,7 @@ stream.on('stream',(s,headers)=>{
   s.respond({':status':200,'content-type':headers['content-type']})
   if(headers[':path']!=='/agent.v1.AgentService/Run')return s.end()
   const service=connection
-  const arg=field(2,glue(field(1,'query'),field(2,field(3,'自然光'))))
+  const arg=field(2,glue(field(1,'query'),field(2,field(3,contextOnly?prompt:'自然光'))))
   const actions=[
     [27,field(1,field(7,glue(field(1,prompt),field(4,'qa'),field(5,'test'))))],
     [36,field(1,service)],
@@ -125,6 +127,7 @@ stream.on('stream',(s,headers)=>{
         const result=exec&&pick(exec,tag)
         if(!result)continue
         if(tag===36)assert.equal(result.includes(bytes(connection+'-coclon_recall')),!detached)
+        if(tag===36 && contextOnly)assert.ok(!result.includes(bytes(connection+'-coclon_propose')))
         if(tag===11)answer=result
       }
       if(sent<actions.length){
@@ -179,6 +182,25 @@ async function turn(cwd,message) {
 }
 try{
   console.log('Cursor CLI', (await cli(work,'--version')).trim())
+  if(contextOnly){
+    mkdirSync(join(home,'.cursor'),{recursive:true})
+    writeFileSync(join(home,'.cursor','mcp.json'),'{"mcpServers":{}}')
+    await checkContextReader(owner,'cursor',(query,name)=>{
+      connection=name
+      return turn(work,query)
+    })
+  }else await checkCombined()
+}finally{
+  for(const sock of sockets)sock.destroy()
+  for(const app of [server,mock,stream])app.close()
+  const closed=once(bridge,'exit')
+  bridge.stdin.end()
+  await closed
+  assert.equal(dirname(realpathSync.native(dir)),realpathSync.native(tmpdir()))
+  assert.match(basename(dir),/^Coclon-Cursor-[A-Za-z0-9]{6}$/)
+  rmSync(dir,{recursive:true,force:true,maxRetries:7,retryDelay:160})
+}
+async function checkCombined(){
   const config=await owner('connect',{client:'cursor',name:'Cursor',folder:work,automatic:true,canRead:true,canPropose:true})
   connection=config.name
   const setup={id:config.id,root:config.root,confirm:true}
@@ -218,13 +240,4 @@ try{
   assert.equal((await owner('state')).links.length,0)
   assert.equal((await owner('list',{status:'pending'})).count,1)
   console.log('PASS detach and reload')
-}finally{
-  for(const sock of sockets)sock.destroy()
-  for(const app of [server,mock,stream])app.close()
-  const closed=once(bridge,'exit')
-  bridge.stdin.end()
-  await closed
-  assert.equal(dirname(realpathSync.native(dir)),realpathSync.native(tmpdir()))
-  assert.match(basename(dir),/^Coclon-Cursor-[A-Za-z0-9]{6}$/)
-  rmSync(dir,{recursive:true,force:true,maxRetries:7,retryDelay:160})
 }

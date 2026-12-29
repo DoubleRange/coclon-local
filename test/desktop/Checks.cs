@@ -117,6 +117,7 @@ namespace Coclon {
             var alerts=state.Rows("links");
             Checks.Assert(alerts.All(a=>a.Yes("eventsOnly") && a.Yes("allWorkspaces") && !a.Yes("canRead")),"one click covers all detected agents without read grants");
             await Checks.Shot(this,"reminders-on");
+            await CheckBulkContext();
             await CheckRecent();
             foreach(var a in alerts) {
                 await db.Call("detachClient",new{id=a.S("id"),confirm=true});

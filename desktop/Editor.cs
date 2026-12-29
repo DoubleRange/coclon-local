@@ -227,6 +227,8 @@ namespace Coclon {
             var sceneBox=SceneField(context,"适用场景");
             string initialScope=target!=null?target.S("scope"):row.S("scope");
             var readLinks=state.Rows("links").Where(l=>l.Yes("canRead")).ToArray();
+            var eligibleReaders=readLinks.Where(l=>l.Yes("automatic")).ToArray();
+            var additions=new Dictionary<string,CheckBox>();
             bool autoReaders=readLinks.Any(l=>l.Yes("automatic")) || initialScope=="agents";
             var scopes=new List<string>{"private"};
             if(autoReaders && routing)scopes.Add("agents");
@@ -318,6 +320,16 @@ namespace Coclon {
             clearTag.IsEnabled=!archived && !stale;
             var placement=Apart(placeLabel,clearTag);
             sheet.Add(Space(Apart(AtLeft(adjust),scopeBox),routing?7:15),Space(placement,5),Space(hint,6));
+            if(initialScope=="agents" && row.S("status")=="active") {
+                foreach(var reader in eligibleReaders.Where(l=>!row.A("readers").Contains(l.S("id")))) {
+                    string readerName=reader.S("name");
+                    if(eligibleReaders.Count(l=>l.S("name")==readerName)>1)readerName+=" · "+reader.S("id").Substring(0,8);
+                    var option=new CheckBox{Content=Txt("同时共享给 "+readerName,13),IsChecked=false};
+                    Id(option,"add-reader-"+reader.S("id"),"同时共享给 "+readerName);
+                    additions.Add(reader.S("id"),option);
+                    sheet.Add(Space(option,6));
+                }
+            }
             if(!fresh && !routing)folder.IsEnabled=false;
             var container=routing?new Border():Field("所属项目",folder);
             var conditions=Pair(Field("适用条件",when),Field("例外关键词",except),1.15,1);
@@ -349,6 +361,7 @@ namespace Coclon {
                 typeBox.IsEnabled=access.IsEnabled=sceneBox.IsEnabled=false;
             }
             bool dirty=false, automated=false, setType=!draft||preset!=null, setScene=!draft;
+            foreach(var option in additions.Values)option.Click+=delegate{dirty=true;};
             if(saveOriginal!=null)saveOriginal.Click+=delegate{dirty=true;};
             bool followBody=row.Yes("titleDerived");
             string derivedFrom=body.Text;
@@ -368,6 +381,10 @@ namespace Coclon {
                 if(!personal() && (when.Text.Trim()!="" || except.Text.Trim()!=""))summary.Text+="  ·  有条件";
                 adjust.ToolTip=summary.Text+"  ·  点击调整";
                 lockIcon.Visibility=scope()=="private"?Visibility.Visible:Visibility.Collapsed;
+                foreach(var option in additions.Values){
+                    option.Visibility=scope()=="agents"?Visibility.Visible:Visibility.Collapsed;
+                    if(scope()!="agents")option.IsChecked=false;
+                }
                 hint.Visibility=scope()=="private" && !personal() && !targeted?Visibility.Collapsed:Visibility.Visible;
                 if(personal())hint.Text="个人资料、性格、经历、价值观与感悟只供本人查看。";
                 else if(scope()=="private")hint.Text="仅保存在本机，已连接的 Agent 也无法读取这条记录。";
@@ -377,7 +394,8 @@ namespace Coclon {
                     var matches=readLinks.Where(l=>scope()=="agents"?l.Yes("automatic") && (prior.S("scope")!="agents" || prior.A("readers").Contains(l.S("id"))):
                         scope()=="project"?l.S("projectId")==KeyOf(folder):l.A("scenes").Any(s=>currentScenes.Contains((string)s,StringComparer.OrdinalIgnoreCase))).Select(l=>l.S("name")).ToArray();
                     string names=matches.Length>0?"可读  "+String.Join("、",matches.Distinct().Take(3).Select(s=>Flat(s,14)))+(matches.Length>matches.Distinct().Take(3).Count()?" 等 "+matches.Length+" 个连接":""):"目前没有可读连接。";
-                    hint.Text=(scope()=="agents"?"":scope()=="project"?"本项目":"跨项目场景")+names;
+                    hint.Text=scope()=="agents" && matches.Length>0?"可读  "+String.Join("、",matches):
+                        (scope()=="agents"?"":scope()=="project"?"本项目":"跨项目场景")+names;
                     hint.ToolTip=scope()=="agents"?"仅共享给本次列出的连接。新接入的 Agent 不会继承权限。\n"+String.Join("、",matches):
                         scope()=="project"?"授权读取该项目的 Agent 可使用。":"获准使用其中任一场景的 Agent 均可跨项目使用。";
                 }
@@ -526,10 +544,17 @@ namespace Coclon {
                         {"group",group.Text},{"when",when.Text==originalWhen?row.S("when"):when.Text},
                         {"except",except.Text==originalExcept?row.S("except"):except.Text},{"files",files}
                     };
+                    string[] confirmedReaders=null;
+                    if(scope()=="agents"){
+                        var selectedReaders=additions.Where(pair=>pair.Value.IsChecked==true).Select(pair=>pair.Key).ToArray();
+                        if(initialScope!="agents")confirmedReaders=eligibleReaders.Select(l=>l.S("id")).ToArray();
+                        else if(selectedReaders.Length>0)confirmedReaders=selectedReaders;
+                    }
                     if(pending) {
                         saved=await db.Call("decide",new{id=row.S("id"),revision=row.N("revision"),action="approve",scope=scope(),changes=edits,
-                            projectId=routing&&!personal()?KeyOf(folder):""});
+                            confirmedReaders,projectId=routing&&!personal()?KeyOf(folder):""});
                     } else {
+                        if(confirmedReaders!=null)edits["confirmedReaders"]=confirmedReaders;
                         edits["evidence"]=evidence.Text==originalEvidence?row.S("evidence"):evidence.Text;
                         if(saveOriginal!=null && saveOriginal.IsChecked==true){
                             var note=evidence.Text;

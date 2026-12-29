@@ -1,6 +1,8 @@
 # 本机交接中的开源组件
 
-## Windows 1.12.0 中的组合
+## Windows 1.13.0 中的组合
+
+可选的本机任务匹配使用 [多语言 MiniLM 的固定版本](https://huggingface.co/sentence-transformers/paraphrase-multilingual-MiniLM-L12-v2/tree/e8f8c211226b894fcb81acc59f3b34ba3efd5f42)（Apache-2.0）。[安装脚本](../scripts/install-context-model.ps1)下载并核对量化 ONNX 权重和分词器。可配合本机已有的 GTE 模型使用。检索只向本机模型提供本次查询和授权范围内的候选场景名，模型不决定共享权限或是否保存。
 
 百炼决策是独立的可选云服务。用户自行安装 [百炼 CLI](https://www.npmjs.com/package/bailian-cli)，发布包不包含 CLI、云模型或服务密钥。启用百炼决策后，不使用本地重排模型决定新输入是否值得保留。
 

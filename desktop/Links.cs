@@ -29,6 +29,7 @@ namespace Coclon {
         }
         string LinkInfo(Map link) {
             if(link.Yes("eventsOnly"))return "全部本机项目  ·  仅提醒";
+            if(ReadsContext(link) && !link.Yes("canPropose"))return "跨项目  ·  只读你授权的资料和技能";
             return LinkScope(link)+(link.Yes("automatic")?"":" · "+ProjectName(link.S("projectId")))+"  ·  "+Rights(link);
         }
         static string ReminderStatus(Map link) {
@@ -39,6 +40,48 @@ namespace Coclon {
                 return "尚未收到输入  ·  请在 Codex 终端用 /hooks 核对授权";
             return (link.Yes("eventsOnly")?"仅提醒  ·  ":Rights(link)+"  ·  ")+(link.Yes("allWorkspaces")?"全部项目":"指定目录")+"  ·  "+
                 (link.N("lastHook")>0?"最近输入  "+link.Time("lastHook"):"等待首次输入");
+        }
+        static bool ReadsContext(Map link) {
+            return link.Yes("automatic") && link.Yes("canRead");
+        }
+        static string ContextStatus(Map reader) {
+            return reader.N("lastSeen")>0?"最近连接  "+reader.Time("lastSeen"):"等待客户端连接";
+        }
+        async Task EnableContext(Map[] choices) {
+            var dialog=new Sheet(this,"开启上下文",508,360+choices.Length*36);
+            dialog.Add(Heading(dialog.Title),Space(Hint("所选 Agent 可跨项目查找你共享的偏好、资料和技能。查到的内容可能发给该 Agent 使用的模型。"),6,0,15));
+            var toggles=new Dictionary<string,CheckBox>();
+            foreach(var c in choices) {
+                var id=c.S("id");
+                var toggle=new CheckBox{Content=c.S("name"),IsChecked=true};
+                Id(toggle,"context-"+id);
+                toggles.Add(id,toggle);
+                string note=c.S("status")=="profile"?"仅发现配置":"";
+                if(id=="dsh")note+=(note==""?"":"  ·  ")+"覆盖所有配置档";
+                dialog.Add(Space(Apart(toggle,Hint(note)),5,0,6));
+            }
+            dialog.Add(Line(10,12),Hint("新连接不会自动获得旧资料，也不能提交建议。提醒设置保持原样。"),
+                Space(Hint("重启客户端并按提示授权。保存资料时选择「已授权 Agent」。"),6));
+            Map[] results=null;
+            dialog.Cancel();
+            var apply=dialog.ActionButton("开启只读",async()=>{
+                var ids=toggles.Where(pair=>pair.Value.IsChecked==true).Select(pair=>pair.Key).ToArray();
+                if(ids.Length==0)return;
+                results=(await db.Call("enableContext",new{confirm=true,ids})).Rows("results");
+                dialog.Done();
+            });
+            Id(apply,"apply-context");
+            foreach(var toggle in toggles.Values) {
+                toggle.Checked+=delegate{apply.IsEnabled=true;};
+                toggle.Unchecked+=delegate{apply.IsEnabled=toggles.Values.Any(box=>box.IsChecked==true);};
+            }
+            dialog.ShowDialog();
+            if(!dialog.Committed || results==null)return;
+            await Reload(true);
+            var failed=results.Where(c=>c.S("status")=="failed").Select(c=>c.S("name")+"  "+c.S("error")).ToArray();
+            if(failed.Length>0)Warn("以下客户端未开启上下文。\n"+String.Join("\n",failed),this);
+            if(results.Any(c=>c.S("status")=="installed"))Say("只读工具已添加。请重启客户端，按提示启用。");
+            else if(failed.Length==0)Say("所选 Agent 已有读取权限。");
         }
         async Task EnableReminders(Map[] choices,bool update=false) {
             var names=String.Join("、",choices.Select(c=>c.S("name")));
@@ -63,9 +106,10 @@ namespace Coclon {
             var links=state.Rows("links");
             var found=clients.Where(c=>c.S("status")!="missing").ToArray();
             var pending=found.Where(c=>!links.Any(l=>l.S("client")==c.S("id") && l.Yes("allWorkspaces") && l.Yes("installed"))).ToArray();
+            var readers=found.Where(c=>!links.Any(l=>l.S("client")==c.S("id") && ReadsContext(l))).ToArray();
             var title=Heading("本机 Agent",18);
             var outdated=links.Where(l=>l.Yes("updateReminder")).ToArray();
-            if(outdated.Length>0 || pending.Length>0) {
+            if(outdated.Length>0 || pending.Length>0 || readers.Length>0) {
                 var actions=Row(title);
                 if(outdated.Length>0) {
                     var update=Go("更新提醒",()=>EnableReminders(outdated,true));
@@ -77,19 +121,56 @@ namespace Coclon {
                     Id(enable,"enable-reminders");
                     actions.Children.Add(Space(enable,0,0,0,16));
                 }
+                if(readers.Length>0) {
+                    var enable=Go("开启上下文",()=>EnableContext(readers),actions.Children.Count==1?"main":"outline");
+                    Id(enable,"enable-context");
+                    actions.Children.Add(Space(enable,0,0,0,10));
+                }
                 view.Children.Add(Space(actions,19,0,4));
-                view.Children.Add(Space(Hint(outdated.Length>0?"让已开启的提醒使用新版识别规则。":"只在桌面提醒，不在对话里打断你。"),0,0,8));
+                view.Children.Add(Space(Hint(readers.Length>0?"提醒只发给你。开启上下文后，Agent 可按需读取你共享的资料。":
+                    outdated.Length>0?"让已开启的提醒使用新版识别规则。":"只在桌面提醒，不在对话里打断你。"),0,0,8));
             } else view.Children.Add(Space(title,27,0,8));
             foreach(var link in links) {
                 bool paired=!link.Yes("discovery") && links.Any(l=>l.S("client")==link.S("client") && l.Yes("allWorkspaces"));
                 bool offer=link.S("client")=="codex" && link.Yes("eventsOnly") && !link.Yes("localSession") && state.M("recent").Yes("available");
+                var client=found.FirstOrDefault(c=>c.S("id")==link.S("client"));
+                if(client!=null) {
+                    var reminder=links.FirstOrDefault(l=>l.S("client")==link.S("client") && l.Yes("eventsOnly") && l.Yes("allWorkspaces"));
+                    var reader=links.FirstOrDefault(l=>l.S("client")==link.S("client") && ReadsContext(l) && !l.Yes("canPropose") &&
+                        l.S("name")==client.S("name")+" · 上下文" && l.Yes("installed"));
+                    if(reminder!=null && reader!=null) {
+                        if(link==reader)continue;
+                        if(link==reminder) {
+                            var status=offer?"提醒可切换为本机读取":reminder.S("client")=="codex" && !reminder.Yes("localSession") &&
+                                !reminder.Yes("updateReminder") && reminder.N("lastHook")==0?"提醒待授权":ReminderStatus(reminder).Replace("仅提醒  ·  ","");
+                            var summary=Col(One(client.S("name"),15,"ink",true),One("上下文只读  ·  "+ContextStatus(reader)+"  ·  "+status,13,"fade"));
+                            var settings=Go("管理提醒",()=>ManageLink(reminder),"muted");
+                            var access=Go("管理上下文",()=>ManageLink(reader),"muted","ChevronRight");
+                            Id(settings,"manage-"+reminder.S("id"));Id(access,"manage-"+reader.S("id"));
+                            var actions=Row(settings,access);
+                            if(offer){
+                                var local=Go("开启本机读取",LocalCodex,"outline");Id(local,"enable-local-codex");
+                                actions.Children.Insert(0,local);
+                            }
+                            view.Children.Add(ListLine(LabelIcon(summary,"Plug"),actions,13));
+                            continue;
+                        }
+                    }
+                }
                 var lines=Col(One(link.S("name"),15,"ink",true),
-                    One(paired?"资料工具  ·  "+Rights(link):offer?"可切换为本机读取，无需终端授权":ReminderStatus(link),13,"fade"));
+                    One(paired?"资料工具  ·  "+Rights(link):offer?"可切换为本机读取，无需终端授权":
+                        ReadsContext(link)&&!link.Yes("canPropose")?"上下文只读  ·  "+ContextStatus(link):
+                        !link.Yes("discovery")?Rights(link)+"  ·  未开启提醒":ReminderStatus(link),13,"fade"));
                 var manage=Go("管理",()=>ManageLink(link),"muted","ChevronRight");
                 Id(manage,"manage-"+link.S("id"));
                 if(offer){
                     var local=Go("开启本机读取",LocalCodex,"outline");Id(local,"enable-local-codex");
                     view.Children.Add(ListLine(LabelIcon(lines,"Bell"),Row(local,manage),13));
+                }else if(client!=null && pending.Contains(client) && !link.Yes("discovery") &&
+                     link==links.First(l=>l.S("client")==client.S("id"))) {
+                    var add=Go("开启提醒",()=>EnableReminders(new[]{client}),"outline");
+                    Id(add,"connect-"+client.S("id"),"为 "+client.S("name")+" 开启提醒");
+                    view.Children.Add(ListLine(LabelIcon(lines,"Plug"),Row(add,manage),13));
                 }else view.Children.Add(ListLine(LabelIcon(lines,link.Yes("eventsOnly")?"Bell":"Plug"),manage,13));
             }
             foreach(var c in found.Where(c=>!links.Any(l=>l.S("client")==c.S("id")))) {
@@ -146,7 +227,8 @@ namespace Coclon {
             var id=link.S("id");
             dialog.Add(Heading(link.S("name")),Space(Hint(LinkInfo(link)),3),Line(17,12));
             if(!link.Yes("eventsOnly"))dialog.Add(Txt("资料工具",14,"ink",true),
-                Space(Hint(link.N("lastSeen")>0?link.Time("lastSeen"):"尚未使用。请重启客户端并核对连接是否启用。"),4));
+                Space(Hint(link.N("lastSeen")>0?"最近连接  "+link.Time("lastSeen"):"尚未连接。请重启客户端并核对连接是否启用。"),4));
+            if(ReadsContext(link) && !link.Yes("canPropose"))dialog.Add(Space(Hint("只读工具不会继承此前的授权名单。请在保存时选择「已授权 Agent」并核对读者。"),8));
             if(link.Yes("discovery"))dialog.Add(Space(Txt("自动发现",14,"ink",true),13),
                 Space(Hint(ReminderStatus(link)),4));
             if(link.Yes("localSession"))dialog.Add(Space(Hint("只读新消息，最近一轮在「上一条」中保留 30 分钟。撤销连接会停止读取并清空临时预览。"),4));

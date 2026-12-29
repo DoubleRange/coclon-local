@@ -40,6 +40,7 @@ try {
         'integrations/hermes/__init__.py','integrations/dsh/observer.mjs',
         'vendor/yaml/index.cjs','vendor/yaml/LICENSE','vendor/jsonc-parser/index.cjs','vendor/jsonc-parser/LICENSE',
         'lib/backup.mjs','lib/ranking.mjs','lib/rank.py','vendor/smol-toml/index.cjs','vendor/smol-toml/LICENSE',
+        'lib/task-context.mjs','lib/context-resolver.mjs','lib/context-model.mjs','lib/context_model.py',
         'vendor/diff/LICENSE','vendor/diff/index.mjs','ui/compare.mjs')) {
       $files[$path] = Join-Path $project $path
     }

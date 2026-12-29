@@ -64,9 +64,11 @@ try {
     if (!statSync(join(home,'library.sqlite')).isFile()) throw new Error()
     const {createLibrary}=await import('../lib/library.mjs')
     const {serveAgent}=await import('../lib/stdio.mjs')
+    const {localTaskResolver}=await import('../lib/context-resolver.mjs')
     const lib = createLibrary(home)
-    try { await serveAgent(lib.bind(connection)) }
-    finally { lib.close() }
+    const resolver=localTaskResolver(dirname(home))
+    try { await serveAgent(lib.bind(connection,resolver)) }
+    finally { resolver.stop();lib.close() }
   } else throw new Error()
 } catch {
   if (mode!=='hook') {

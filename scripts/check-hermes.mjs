@@ -1,5 +1,5 @@
 // Run with the absolute path to a local Hermes CLI, e.g.
-// node --disable-warning=ExperimentalWarning scripts/check-hermes.mjs <path-to-hermes.exe>
+// node --disable-warning=ExperimentalWarning scripts/check-hermes.mjs <path-to-hermes.exe> [--context]
 // Only synthetic prompts, a temporary HERMES_HOME and a loopback model are used.
 import assert from 'node:assert/strict'
 import { once } from 'node:events'
@@ -11,6 +11,8 @@ import { dirname, isAbsolute, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { setTimeout as delay } from 'node:timers/promises'
 import { createInterface } from 'node:readline'
+import {checkContextReader} from './check-context-reader.mjs'
+const contextOnly=process.argv[3]==='--context'
 
 const cli = process.argv[2]
 assert(cli && isAbsolute(cli), 'Supply the absolute path to hermes.exe')
@@ -40,7 +42,7 @@ const server = createServer(async (req, res)=>{
   calls.push({tools,result})
   const obj={id:'chatcmpl-local',created:Math.floor(Date.now()/1000),model:'gpt-4o'}
   const msg = {role:'assistant',content:invoke ? null : privateReply}
-  if (invoke) msg.tool_calls=[{id:'call_test',type:'function',function:{name:recall,arguments:JSON.stringify({query:'短片现场声'})}}]
+  if (invoke) msg.tool_calls=[{id:'call_test',type:'function',function:{name:recall,arguments:JSON.stringify({query:contextOnly?'帮我检索文献':'短片现场声'})}}]
   const finish = invoke ? 'tool_calls':'stop'
   if (data.stream) {
     res.setHeader('Content-Type','text/event-stream')
@@ -100,6 +102,41 @@ try {
   env.OPENAI_BASE_URL='http://127.0.0.1:'+server.address().port+'/v1'
   mkdirSync(root,{recursive:true})
   writeFileSync(join(root,'config.yaml'),'model:\n  default: gpt-4o\n  provider: custom\n  base_url: '+env.OPENAI_BASE_URL+'\ngateway:\n  unmanaged_idle_exit_seconds: 3\ntools:\n  tool_search:\n    enabled: "off"\n')
+  if(contextOnly){
+    await checkContextReader(owner,'hermes',async query=>{
+      const content=await run(query)
+      assert.ok(calls.some(c=>c.tools.some(t=>t.endsWith('coclon_recall'))))
+      assert.ok(!calls.some(c=>c.tools.some(t=>t.endsWith('coclon_propose'))))
+      // Hermes marks external data with an <untrusted_tool_result> wrapper.
+      const extract=value=>{
+        if(typeof value==='string'){
+          if(value.startsWith('<untrusted_tool_result '))value=value.slice(value.indexOf('{'),value.lastIndexOf('}')+1)
+          try{return extract(JSON.parse(value))}catch{return null}
+        }
+        if(value && typeof value==='object'){
+          if(Array.isArray(value.items))return value.items
+          for(const child of Object.values(value)){
+            const hit=extract(child)
+            if(hit)return hit
+          }
+        }
+        return null
+      }
+      const items=extract(content)
+      assert.ok(items)
+      return items
+    })
+  }else await checkCombined()
+} finally {
+  server.close()
+  bridge.stdin.end()
+  await closed
+  await delay(8500)
+  assert.equal(dirname(realpathSync.native(dir)),realpathSync.native(trials))
+  await rm(dir,{recursive:true,force:true,maxRetries:15,retryDelay:200})
+}
+
+async function checkCombined(){
   const grant=await owner('connect',{name:'Hermes Agent',client:'hermes',automatic:true,canRead:true,canPropose:true,folder:work})
   assert.equal(grant.root,root)
   await owner('installClient',{id:grant.id,root,confirm:true})
@@ -134,11 +171,4 @@ try {
   assert(!last && !calls.some(x=>x.tools.some(t=>t.includes('coclon'))))
   assert.equal((await owner('list',{status:'pending'})).count,1)
   console.log('PASS detach removed both the plugin and the MCP connection')
-} finally {
-  server.close()
-  bridge.stdin.end()
-  await closed
-  await delay(8500)
-  assert.equal(dirname(realpathSync.native(dir)),realpathSync.native(trials))
-  await rm(dir,{recursive:true,force:true,maxRetries:15,retryDelay:200})
 }

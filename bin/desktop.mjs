@@ -7,7 +7,7 @@ import { reminderEngine } from '../lib/ranking.mjs'
 import { configuration } from '../lib/connection-config.mjs'
 import { compare } from '../ui/compare.mjs'
 import { details,installClient,detachClient,updateReminders } from '../lib/clients.mjs'
-import { detectClients,enableReminders } from '../lib/detect.mjs'
+import { detectClients,enableReminders,enableContext } from '../lib/detect.mjs'
 import {desktopRecent} from '../lib/recent.mjs'
 
 const home = process.argv[2]
@@ -18,6 +18,7 @@ const recent=desktopRecent(home,lib)
 let pending
 function dispatch(op,args) {
   if(op==='detectClients')return {clients:detectClients(home)}
+  if(op==='enableContext')return enableContext(home,lib.owner,args)
   if(op==='pauseCapture'){
     const result=lib.owner(op,args)
     recent.pause(result.paused)
