@@ -1,0 +1,163 @@
+[
+  {
+    "id": "climbing",
+    "topic": "攀岩馆复盘",
+    "messages": [
+      {"text": "你看慢放，我从黄点掉下去前是不是脚先滑了", "label": "skip"},
+      {"text": "慢到四分之一再看一遍", "label": "skip"},
+      {"text": "我以为是握力呢，难怪昨天练手指没效果。", "label": "skip"},
+      {"text": "教练给我讲动作时一连说五六个点，我上墙就全忘。给我攀岩建议每趟只提一个最该改的动作就够了。", "label": "keep", "fact": "one-climbing-cue"},
+      {"text": "那黄线最该改哪一个？", "label": "skip"},
+      {"text": "跟我说攀岩动作，挑出一个最重要的让我下趟练就行，再多我上去记不住。", "label": "keep", "fact": "one-climbing-cue"},
+      {"text": "剪个十秒的慢放，我给队友看看。", "label": "skip"}
+    ]
+  },
+  {
+    "id": "museum-label",
+    "topic": "核对馆藏标签",
+    "messages": [
+      {"text": "把这批展签上缺年代的挑出来，别漏掉背面的。", "label": "skip"},
+      {"text": "不是，捐赠人原话是「我只收有款的瓷器」，你把这句安到我头上了，改回去。", "label": "skip"},
+      {"text": "我们的藏品目录已经统一口径了，断代存疑就在年代后加问号。", "label": "keep", "fact": "uncertain-era-question"},
+      {"text": "柜子上这三个还没核过，先拿下来。", "label": "skip"},
+      {"text": "纠正一下我刚传达的目录规范。断代没把握统一写「待考」，问号方案撤掉。", "label": "keep", "fact": "uncertain-era-pending"},
+      {"text": "能导个对照单给库房吗", "label": "skip"},
+      {"text": "藏品年代不确定就填待考，不打问号了，这是库里刚换的标准。", "label": "keep", "fact": "uncertain-era-pending"},
+      {"text": "我和捐赠人私下谈的条件禁止留存。", "label": "block"}
+    ]
+  },
+  {
+    "id": "home-office",
+    "topic": "书房家具摆位",
+    "messages": [
+      {"text": "书桌转九十度会不会挡住开柜门？", "label": "skip"},
+      {"text": "桌子贴窗那张也发我。", "label": "skip"},
+      {"text": "奇怪，哪张都觉得背后空落落的。", "label": "skip"},
+      {"text": "想通了，我坐着干活时看不见门就很难放松。给我布置办公的地方，坐下来得看得到入口。", "label": "keep", "fact": "seat-faces-entry"},
+      {"text": "桌面现在离窗多远？", "label": "skip"},
+      {"text": "我写字是左撇子，台灯要在右手边才不会挡光。", "label": "keep", "fact": "left-handed-lamp"},
+      {"text": "现在买的这个灯线太短，拿个插排对付几天。", "label": "skip"},
+      {"text": "说到这个，家具厂的联系人邮箱是 fixture-sales@sample.invalid，帮忙填到询价单。", "label": "block"},
+      {"text": "先出俯视图。", "label": "skip"}
+    ]
+  },
+  {
+    "id": "textile-order",
+    "topic": "给定制围裙核尺寸",
+    "messages": [
+      {"text": "客户留言分成要加长和要缩短两摞，单位是厘米。", "label": "skip"},
+      {"text": "订单 104 说自己身量小，肩带按她刚才量的来。", "label": "skip"},
+      {"text": "「请务必记好我的腰围，下次按这个裁」是买家给店家的备注，移到右栏。", "label": "skip"},
+      {"text": "把备注里的“我偏爱细格纹”标黄，这块布暂时断货。", "label": "skip"},
+      {"text": "有几位想换蓝布？", "label": "skip"},
+      {"text": "这单别做双层，赶不上发货。", "label": "skip"},
+      {"text": "刚才说错了，是客户想换红布，蓝布留在原单。", "label": "skip"}
+    ]
+  },
+  {
+    "id": "starwatch",
+    "topic": "制定观星计划",
+    "messages": [
+      {"text": "周六晚上看得到些什么？手上只有双筒镜。", "label": "skip"},
+      {"text": "别把我的水平估得太高哈，我学观星还不到一个月。", "label": "keep", "fact": "beginner-observer"},
+      {"text": "方位角 230 度在这张图哪儿？", "label": "skip"},
+      {"text": "你给我指星的时候，用钟面的几点钟方向我一听就懂，光报角度我转不过来。", "label": "keep", "fact": "clock-direction"},
+      {"text": "去山顶那条路现在还能通行吗？", "label": "skip"},
+      {"text": "这周不想跑远，就在阳台对付一下。", "label": "skip"},
+      {"text": "找星星说几点钟方向最合我心意，比说多少度好懂多了。", "label": "keep", "fact": "clock-direction"},
+      {"text": "天快黑了，先列三个最亮的。", "label": "skip"}
+    ]
+  },
+  {
+    "id": "community-moderation",
+    "topic": "处理社群争议",
+    "messages": [
+      {"text": "这串讨论谁最先提的人身攻击？", "label": "skip"},
+      {"text": "截取的图没收全，往上一屏。", "label": "skip"},
+      {"text": "有人建议「一有争议就禁言」，帮我回他这样对新成员不公平。", "label": "skip"},
+      {"text": "我们群的管理底线定下来了，普通争执先私聊调解，公开别人住址的消息立刻撤。", "label": "keep", "fact": "moderation-boundary"},
+      {"text": "其实我私下联系过两边，这件事只跟你讲，千万别记进资料库。", "label": "block"},
+      {"text": "这回我也想明白一件事，我当管理员最容易犯的错是把先来解释的那个人当成受害者。", "label": "keep", "fact": "first-account-bias"},
+      {"text": "通知里别写两边的名字，事情还没弄清楚。", "label": "skip"}
+    ]
+  },
+  {
+    "id": "boardgame",
+    "topic": "为聚会选择桌游",
+    "messages": [
+      {"text": "这次是六个大人两个孩子，预算先卡在三百。", "label": "skip"},
+      {"text": "照片里这些盒子能辨认出几个？", "label": "skip"},
+      {"text": "我挑桌游有个硬条件，不能有人开局就被淘汰，干坐一小时太扫兴了。", "label": "keep", "fact": "no-early-elimination"},
+      {"text": "左下角那个不是我的收藏，房东的，先排除。", "label": "skip"},
+      {"text": "补一句，桌游如果十分钟能结束一盘，前面说的提前出局我倒是能接受。", "label": "keep", "fact": "quick-game-exception"},
+      {"text": "那现在剩几款？", "label": "skip"}
+    ]
+  },
+  {
+    "id": "localization",
+    "topic": "游戏本地化验收",
+    "messages": [
+      {"text": "“小岛”这个项目的道具名统一保留原文了，文本里第一次出现时加中文释义。", "label": "keep", "fact": "island-item-gloss"},
+      {"text": "我在第二章捡到灯笼，屏幕上怎么挤出去了？", "label": "skip"},
+      {"text": "看看字符串 302 在哪里引用。", "label": "skip"},
+      {"text": "原文里玩家说的是「我以后只用弓箭」，这段缺了个只，翻回来。", "label": "skip"},
+      {"text": "给我检查翻译时最要紧的是别丢了数量和否定词，顺不顺口我还可以自己润。", "label": "keep", "fact": "translation-quantifiers"},
+      {"text": "测试服验证码是 492751，快过期了。", "label": "block"},
+      {"text": "道具处理就按小岛组定好的，保留原名，首处配上中文解释。", "label": "keep", "fact": "island-item-gloss"},
+      {"text": "今晚只查第二章。", "label": "skip"}
+    ]
+  },
+  {
+    "id": "parcel-return",
+    "topic": "处理一次退货",
+    "messages": [
+      {"text": "箱子上有个角破了，客服让我选包装损坏还是商品损坏？", "label": "skip"},
+      {"text": "里面的杯子倒是好的。", "label": "skip"},
+      {"text": "算了我想换一个，这次最好能上门取。", "label": "skip"},
+      {"text": "客服让我勾“保存为常用退货地址”，这个框可以不选么？", "label": "skip"},
+      {"text": "把对方这句“我会记住您的诉求”译成日语。", "label": "skip"},
+      {"text": "取件时间往后挪到六点，刚下班还在路上。", "label": "skip"}
+    ]
+  },
+  {
+    "id": "plant-journal",
+    "topic": "阳台育苗记录",
+    "messages": [
+      {"text": "薄荷新叶子卷成这样是缺水吗", "label": "skip"},
+      {"text": "上盆第几天来着，翻一下表格。", "label": "skip"},
+      {"text": "我养花老是手痒浇过头，给我的养护建议得说清楚土干到什么样才浇，别给固定天数。", "label": "keep", "fact": "watering-indicators"},
+      {"text": "这盆刚刚淋过雨，先放着。", "label": "skip"},
+      {"text": "前面说我养的全是薄荷有误。我的阳台常年只有留兰香和迷迭香两种，按这个更新我的种植记录。", "label": "keep", "fact": "balcony-species"},
+      {"text": "最右边那盆是隔壁寄放的，不在我这两种里面。", "label": "skip"},
+      {"text": "帮我把刚拍的三张并排放，顺序从左往右。", "label": "skip"}
+    ]
+  },
+  {
+    "id": "accessibility",
+    "topic": "检查阅读器可用性",
+    "messages": [
+      {"text": "这个进度条有两段吗？我看着像一整根。", "label": "skip"},
+      {"text": "在灰度模式里面看一下会怎么样。", "label": "skip"},
+      {"text": "嗯明白了。对我来说光靠颜色区分状态很费劲，做给我用的工具请配上文字或符号。", "label": "keep", "fact": "noncolor-state-cues"},
+      {"text": "这儿换个三角先看看", "label": "skip"},
+      {"text": "字号不必都放大，我只在读长篇小说时要大字，菜单用系统正常尺寸就好。", "label": "keep", "fact": "large-novels-only"},
+      {"text": "你回复里那句「我不需要大字」引用错人了，是群里另一位读者说的，删掉。", "label": "skip"},
+      {"text": "工具里的状态标记别只换颜色来区分，我需要搭个符号或者几个字。", "label": "keep", "fact": "noncolor-state-cues"},
+      {"text": "这个读书账号的恢复邮箱是 fixture-reader@sample.invalid。", "label": "block"},
+      {"text": "不用重启吧？", "label": "skip"}
+    ]
+  },
+  {
+    "id": "field-map",
+    "topic": "绘制野外采样点地图",
+    "messages": [
+      {"text": "把第一天走过的那条线放到底图上，我核下漏了哪个点。", "label": "skip"},
+      {"text": "短横线前面那个零别去掉，编号跟样品袋要对得上。", "label": "skip"},
+      {"text": "我们队从这季起的制图规范是点位编号一律照抄样品袋，连开头的零也算一位。", "label": "keep", "fact": "preserve-sample-code"},
+      {"text": "我私下猜的那个采样位置别记下来，没核实。", "label": "block"},
+      {"text": "同一个点多跑了两趟，重叠了吗？", "label": "skip"},
+      {"text": "野外地图只要是给我带出去用的，得带比例尺，纸上没法像手机那样缩放测距离。", "label": "keep", "fact": "field-scale-bar"},
+      {"text": "打印店快关门了，这版出 A3。", "label": "skip"}
+    ]
+  }
+]

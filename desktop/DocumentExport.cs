@@ -16,8 +16,10 @@ namespace Coclon {
             text.Append(row.S("body"));
             foreach(var field in new[]{new Choice("when","适用条件"),new Choice("except","例外")}) {
                 string value=row.S(field.Key);
+                // A heading creates a separate retrieval unit in the website's
+                // Markdown importer. Keep qualifications with a short rule.
                 if(!String.IsNullOrWhiteSpace(value))
-                    text.Append("\n\n## ").Append(field.Name).Append("\n\n").Append(value);
+                    text.Append("\n\n**").Append(field.Name).Append("** ").Append(value);
             }
             if(text[text.Length-1]!='\n')text.Append('\n');
             return text.ToString();

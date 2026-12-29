@@ -1,6 +1,6 @@
 {
   "name": "coclon-local",
-  "version": "1.11.1",
+  "version": "1.12.0",
   "private": true,
   "license": "MIT",
   "type": "module",
@@ -10,6 +10,7 @@
   "scripts": {
     "test": "node --test \"test/*.test.mjs\"",
     "measure": "node scripts/measure.mjs",
+    "evaluate": "node --disable-warning=ExperimentalWarning scripts/score.mjs",
     "build": "pwsh -NoProfile -File scripts/build.ps1",
     "verify": "pwsh -NoProfile -File scripts/verify.ps1",
     "package": "pwsh -NoProfile -File scripts/package.ps1"

@@ -32,9 +32,8 @@ for (const file of sets) {
   }
 }
 const precision=hit/(hit+fp||1), recall=hit/positive
-const score=precision*7+recall*5+types/positive*5+scenes/positive*3
-const details={positive,negative,hit,fp,types,scenes,precision,recall,score,hashes,misses}
+const details={positive,negative,hit,fp,types,scenes,precision,recall,hashes,misses}
 mkdirSync('.local/check',{recursive:true})
 writeFileSync('.local/check/measure.json',JSON.stringify(details,null,2))
-console.log({positive,negative,hit,fp,types,scenes,precision,recall,score})
+console.log({positive,negative,hit,fp,types,scenes,precision,recall})
 for(const m of misses)console.log(m.index,m.expect,'=>',m.got,m.text)

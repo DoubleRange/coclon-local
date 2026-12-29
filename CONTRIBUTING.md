@@ -25,11 +25,12 @@ python -m venv .venv
 ./.venv/Scripts/Activate.ps1
 python -m pip install "mcp==1.8.1"
 ./scripts/verify.ps1
-node scripts/score.mjs
 ./scripts/package.ps1
 ```
 
 验证包括 Node 单元测试、合成语料、独立 MCP 会话、隔离的 Codex CLI 发现、千条记录基准、WPF 渲染与真实 EXE 测试。会在屏幕上短暂显示测试窗口。请保持桌面解锁，避免全屏和免打扰。只操作测试程序自己的窗口。Codex 使用临时目录，不启动聊天，不授予事件信任。
+
+单独运行 `npm run evaluate` 即可离线比较提醒覆盖、连续提醒体验、重复和跨 Agent 误用。完整验证也会执行。新版不计算体验总分，详见[评测口径与结果](docs/evaluation.md)。账号开发版的独立回环验证见[免费额度联调](docs/account-preview.md)。
 
 测试结果和截图在 `.local/check/`。打包时会核对通过测试的程序摘要，压缩包和校验值写入 `release/`。GitHub 发布时只上传 ZIP 与对应的 .sha256 文件。
 

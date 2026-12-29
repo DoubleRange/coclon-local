@@ -16,14 +16,31 @@ namespace Coclon {
     sealed class AccountDecision {
         const string Scope="local:retention:decide", Api="/v1/local-decisions";
         readonly string origin;
+        readonly object quotaLock=new object();
         string token="",device="";
-        int interval;
+        int interval,quotaVersion;
+        bool verified;
         long grantEnds,quotaRetry,rateRetry;
         static long Now {get{return DateTimeOffset.UtcNow.ToUnixTimeMilliseconds();}}
         public bool Connected {get{return token!="";}}
-        const string Exhausted="当前免费额度已用完，已暂停发送。";
+        const string Exhausted="暂无可用额度，已暂停发送。";
         const string Limited="免费决策请求过快，已短暂停发。";
+        const string Unverified="未能核实免费额度，请刷新后再试。";
+        const string Reconnect="授权已失效，请重新连接可可龙账号。";
         public int Remaining {get;private set;}
+        public string Summary {
+            get {
+                if(!Connected)return Reconnect;
+                if(!verified)return Unverified;
+                if(Now<rateRetry)return Limited;
+                if(Remaining>0)return "今日免费决策可用 "+Remaining+" 次 · 多台设备共享";
+                if(Now>=quotaRetry)return "额度待更新，下条消息会重新检查。";
+                return "暂无可用额度，"+DateTimeOffset.FromUnixTimeMilliseconds(quotaRetry).ToLocalTime().ToString("HH:mm:ss")+" 后可重试。";
+            }
+        }
+        public bool IsStatusMessage(string message){
+            return message==Exhausted || message==Limited || message==Unverified || message==Reconnect;
+        }
         public static AccountDecision Preview(){
             var input=Environment.GetEnvironmentVariable("COCLON_ACCOUNT_PREVIEW");
             Uri u;
@@ -45,6 +62,12 @@ namespace Coclon {
                 }
                 if(data!=null)req.Content=new StringContent(json.Serialize(data),Encoding.UTF8,"application/json");
                 using(var r=await client.SendAsync(req,ct).ConfigureAwait(false)){
+                    ct.ThrowIfCancellationRequested();
+                    if(auth!="" && verb!=HttpMethod.Delete && token!=auth)throw new OperationCanceledException();
+                    if((int)r.StatusCode==401){
+                        if(auth!="" && auth==token)Reset();
+                        throw new InvalidOperationException(Reconnect);
+                    }
                     var result=json.DeserializeObject(await r.Content.ReadAsStringAsync().ConfigureAwait(false)) as Map;
                     ct.ThrowIfCancellationRequested();
                     if(auth!="" && verb!=HttpMethod.Delete && token!=auth)throw new OperationCanceledException();
@@ -56,13 +79,12 @@ namespace Coclon {
                         }
                         if((int)r.StatusCode==429){
                             if(path==Api+"/reserve" && result.S("code")=="quota_exhausted"){
-                                ApplyQuota(result);
+                                ApplyQuota(result,true);
                                 throw new InvalidOperationException(Exhausted);
                             }
                             if(auth!="" && token==auth)rateRetry=Now+60000;
                             throw new InvalidOperationException(Limited);
                         }
-                        if((int)r.StatusCode==401){if(auth==token){token="";Remaining=0;}throw new InvalidOperationException("授权已失效，请重新连接可可龙账号。");}
                         throw new InvalidOperationException("免费决策未完成，未切换到个人接口。");
                     }
                     if(result==null)throw new InvalidOperationException("无法读取决策结果。");
@@ -92,18 +114,40 @@ namespace Coclon {
                 throw new InvalidOperationException("连接权限不匹配。");
             token=r.S("access_token");
             quotaRetry=rateRetry=0;
-            await Status(ct).ConfigureAwait(false);
+            Exception failure=null;
+            try {await Status(ct).ConfigureAwait(false);}
+            catch(Exception ex){failure=ex;}
+            if(failure!=null) {
+                // A grant must never survive a failed first balance check.
+                try {await Disconnect().ConfigureAwait(false);} catch {}
+                System.Runtime.ExceptionServices.ExceptionDispatchInfo.Capture(failure).Throw();
+            }
             return true;
         }
-        int ApplyQuota(Map r){
-            long left=r.N("remaining"),retry=r.N("retryAfterMs");
-            if(r.S("scope")!=Scope || !r.ContainsKey("remaining") || left<0 || left>r.N("daily")
-               || (left==0 && (retry<=0 || retry>86400000)))throw new InvalidOperationException("无法核实免费额度。");
-            quotaRetry=left==0?Now+retry:0;
-            return Remaining=checked((int)left);
+        static int Count(Map r,string key){
+            object value=r.Value(key);
+            return value is int?(int)value:-1;
+        }
+        int ApplyQuota(Map r,bool exhausted=false,int? expected=null){
+            lock(quotaLock){
+                if(expected.HasValue && expected.Value!=quotaVersion)return Remaining;
+                int left=Count(r,"remaining"),retry=Count(r,"retryAfterMs"),daily=Count(r,"daily");
+                quotaVersion++;
+                if(r.S("scope")!=Scope || daily<1 || left<0 || left>daily || (exhausted && left!=0) ||
+                   (left==0?(retry<=0 || retry>86400000):retry!=0)){
+                    verified=false;Remaining=0;
+                    throw new InvalidOperationException(Unverified);
+                }
+                quotaRetry=left==0?Now+retry:0;
+                verified=true;
+                return Remaining=left;
+            }
         }
         public async Task<int> Status(CancellationToken ct){
-            return ApplyQuota(await Call(HttpMethod.Get,Api,null,ct,token).ConfigureAwait(false));
+            // A delayed refresh must not replace a newer decision balance.
+            int version=quotaVersion;
+            var result=await Call(HttpMethod.Get,Api,null,ct,token).ConfigureAwait(false);
+            return ApplyQuota(result,false,version);
         }
         public async Task<string> Connect(Func<bool> open){
             if(token==""){
@@ -118,6 +162,7 @@ namespace Coclon {
                             if(await Claim(window.Token))break;
                         }
                         if(!open()){await Disconnect();throw new OperationCanceledException();}
+                        if(Remaining<=0){await Disconnect();throw new InvalidOperationException(Exhausted);}
                     }catch(OperationCanceledException){
                         if(window.IsCancellationRequested)throw new InvalidOperationException("连接码已过期，请重新连接。");
                         throw;
@@ -129,6 +174,8 @@ namespace Coclon {
         }
         public async Task<Map> Decide(string body,string requestId,CancellationToken ct){
             ct.ThrowIfCancellationRequested();
+            if(!Connected)throw new InvalidOperationException(Reconnect);
+            if(!verified)throw new InvalidOperationException(Unverified);
             if(Now<quotaRetry)throw new InvalidOperationException(Exhausted);
             if(Now<rateRetry)throw new InvalidOperationException(Limited);
             string auth=token;
@@ -139,8 +186,9 @@ namespace Coclon {
             var hold=await Call(HttpMethod.Post,Api+"/reserve",new{requestId},ct,auth).ConfigureAwait(false);
             ct.ThrowIfCancellationRequested();
             string proof=hold.S("proof");
-            long lifetime=hold.N("validForMs");
+            long lifetime=Count(hold,"validForMs");
             if(hold.S("scope")!=Scope || hold.S("requestId")!=requestId || proof.Length!=43 ||
+               !proof.All(c=>c=='-' || c=='_' || (c>='0' && c<='9') || (c>='A' && c<='Z') || (c>='a' && c<='z')) ||
                lifetime>15000 || lifetime<=Math.Max(watch.ElapsedMilliseconds,Now-started)+100 || token!=auth)
                 throw new InvalidOperationException("未取得有效额度凭证，本次未发送正文。");
             var result=await Call(HttpMethod.Post,Api,new{text=body,requestId,proof},ct,auth).ConfigureAwait(false);
@@ -148,9 +196,16 @@ namespace Coclon {
             result.Remove("quota");
             return result;
         }
+        void Reset(){
+            lock(quotaLock){
+                quotaVersion++;
+                verified=false;
+                device=token="";Remaining=0;quotaRetry=rateRetry=0;
+            }
+        }
         public async Task Disconnect(){
             string auth=token;
-            device=token="";Remaining=0;quotaRetry=rateRetry=0;
+            Reset();
             if(auth!="")await Call(HttpMethod.Delete,Api,new object(),CancellationToken.None,auth).ConfigureAwait(false);
         }
     }

@@ -1,0 +1,222 @@
+[
+  {
+    "id": "reading-list",
+    "topic": "查找城市夜游研究",
+    "messages": [
+      {"text": "夜间公交会不会带动街边小店的消费？帮我找几篇相关的。", "label": "skip"},
+      {"text": "这次先给我看两篇中文的，开会着急用。", "label": "skip"},
+      {"text": "以后帮我找论文，优先给能看到全文的，只有摘要的放最后。", "label": "keep", "fact": "full-text-first"},
+      {"text": "第二篇里面的表 4 能翻译一下吗？", "label": "skip"},
+      {"text": "全文拿不到的排到后面就好，我平时查文献都是这个习惯。", "label": "keep", "fact": "full-text-first"},
+      {"text": "我看实证论文最在意对照组怎么选，以后每篇都替我单列一行。", "label": "keep", "fact": "control-group-row"},
+      {"text": "把这两篇的作者单位也贴出来。", "label": "skip"},
+      {"text": "行，先到这里。", "label": "skip"}
+    ]
+  },
+  {
+    "id": "cover-design",
+    "topic": "调整展览海报",
+    "messages": [
+      {"text": "展览名改成《风走过厨房》，横版竖版都看看。", "label": "skip"},
+      {"text": "主办方在群里说「我喜欢亮金色，以后海报都要有金边」，帮他试一版。", "label": "skip"},
+      {"text": "我自己的展览海报一向喜欢粗糙的纸张纹理，别磨得像塑料。", "label": "keep", "fact": "paper-grain"},
+      {"text": "往右挪一点。", "label": "skip"},
+      {"text": "这回场地暗，标题临时用白字。", "label": "skip"},
+      {"text": "记一下，我做海报时习惯把日期和地点挨着排，手机截图好找。", "label": "keep", "fact": "date-next-to-place"},
+      {"text": "这张试稿的报价不要记录，我还没跟他们谈妥。", "label": "block"}
+    ]
+  },
+  {
+    "id": "bug-triage",
+    "topic": "排查一处导出故障",
+    "messages": [
+      {"text": "导出到带空格的目录又失败了，能复现吗？", "label": "skip"},
+      {"text": "先看下报错的那一行，别急着改。", "label": "skip"},
+      {"text": "我调线上事故有个习惯，先留一份能复现的最小输入，再动代码。", "label": "keep", "fact": "repro-before-patch"},
+      {"text": "测试环境的登录密码是 PaperLantern!6074，先用它复现。", "label": "block"},
+      {"text": "刚才那个目录下还有中文，再试个纯英文的。", "label": "skip"},
+      {"text": "这个补丁不用写发布说明，今天只是内部试用。", "label": "skip"},
+      {"text": "以后修导出都要测空目录和同名文件这两种情况，帮我记住。", "label": "keep", "fact": "export-edge-cases"},
+      {"text": "再跑一下刚才那组。", "label": "skip"},
+      {"text": "正常了。", "label": "skip"}
+    ]
+  },
+  {
+    "id": "photo-walk",
+    "topic": "整理一组街拍",
+    "messages": [
+      {"text": "这组照片里帮我挑六张，准备印一页小册子。", "label": "skip"},
+      {"text": "我拍街头最喜欢画面里有个人正要走出镜头的瞬间。", "label": "keep", "fact": "leaving-frame"},
+      {"text": "试试把第七张当封底。", "label": "skip"},
+      {"text": "街拍挑片有条原则，路人的脸尽量别能认出来，征得本人同意的除外。", "label": "keep", "fact": "street-face-consent"},
+      {"text": "前面那张已经问过了，这张可以。", "label": "skip"},
+      {"text": "排一下看看，最好今晚给我。", "label": "skip"}
+    ]
+  },
+  {
+    "id": "fiction-edit",
+    "topic": "校对小说对白",
+    "messages": [
+      {"text": "下面是一段小说，帮我把对白改得更像人在说话。", "label": "skip"},
+      {"text": "男主说「请记住，我叫江北桥，桥下开船的那个。」这句会不会太刻意？", "label": "skip"},
+      {"text": "女主的台词是「以后送我的花都选白色，我不喜欢红色」，改得委婉些。", "label": "skip"},
+      {"text": "把这两个人的反应换一下试试。", "label": "skip"},
+      {"text": "「我终于明白，所有的等待都是在等自己。」这个结尾太俗了，重写。", "label": "skip"},
+      {"text": "这段先别押韵。", "label": "skip"},
+      {"text": "只发修改后的三句，我复制过去。", "label": "skip"},
+      {"text": "还有一个错字，第一个桥写错了。", "label": "skip"}
+    ]
+  },
+  {
+    "id": "weekly-planning",
+    "topic": "安排一周工作",
+    "messages": [
+      {"text": "把这周的采访、写稿和剪片排一排。", "label": "skip"},
+      {"text": "周三下午那场访谈改线上了。", "label": "skip"},
+      {"text": "我早上刚起床那两个小时最能写东西，以后排日程给我空出来。", "label": "keep", "fact": "protect-morning"},
+      {"text": "这周五是例外，早上要去接站。", "label": "skip"},
+      {"text": "周末的私人安排别保存，也别提醒我。", "label": "block"},
+      {"text": "约采访我一般会在两场中间留半小时整理录音。", "label": "keep", "fact": "interview-buffer"},
+      {"text": "周四的两场现在隔多久？", "label": "skip"},
+      {"text": "嗯，我排采访一直要求中间空半个钟头收拾录音。", "label": "keep", "fact": "interview-buffer"},
+      {"text": "生成个能打印的版本就行。", "label": "skip"}
+    ]
+  },
+  {
+    "id": "intro-draft",
+    "topic": "起草个人介绍",
+    "messages": [
+      {"text": "帮我写一份给播客嘉宾看的简短自我介绍。", "label": "skip"},
+      {"text": "记住我的笔名是南苔，南方的南，青苔的苔。", "label": "keep", "fact": "pen-name"},
+      {"text": "我在做音频之前，曾经有四年时间在县城放露天电影。", "label": "keep", "fact": "projectionist-history"},
+      {"text": "压到一百字，这次主持人留的时间不多。", "label": "skip"},
+      {"text": "这一版先拿掉电影那段，怕话题跑远。", "label": "skip"},
+      {"text": "我的笔名是南苔，帮我记一下。", "label": "keep", "fact": "pen-name"},
+      {"text": "这段私下的经历只在这次聊天里说，不要记住。", "label": "block"},
+      {"text": "开头能不能别用问句？这一稿已经三个问号了。", "label": "skip"}
+    ]
+  },
+  {
+    "id": "chart-revision",
+    "topic": "修改运营月报",
+    "messages": [
+      {"text": "说下本月退货率变化最大的三个品类。", "label": "skip"},
+      {"text": "今后我的月报都用环比，把上个月放左边。", "label": "keep", "fact": "month-over-month"},
+      {"text": "把三月那列再核一遍，好像少了两家店。", "label": "skip"},
+      {"text": "刚和合伙人定了，月报从下期改用同比，之前定的环比取消。", "label": "keep", "fact": "year-over-year-replaces-month"},
+      {"text": "临时看一眼环比数据，别改这版月报。", "label": "skip"},
+      {"text": "以后月报遇到新店没有去年数据，就写「暂无可比期」，不要当成零。", "label": "keep", "fact": "new-store-exception"},
+      {"text": "下期改同比这事帮我记住，原先月报的环比规则作废。", "label": "keep", "fact": "year-over-year-replaces-month"},
+      {"text": "先发我一份预览。", "label": "skip"}
+    ]
+  },
+  {
+    "id": "travel-delay",
+    "topic": "临时改签和问路",
+    "messages": [
+      {"text": "今天这班车晚点，四点还能赶上下一趟吗？", "label": "skip"},
+      {"text": "假如再晚二十分钟呢？", "label": "skip"},
+      {"text": "我这次带了两个大箱子，找个有电梯的出口。", "label": "skip"},
+      {"text": "导航说北门封了，换条路线吧。", "label": "skip"},
+      {"text": "等等，我先去问一下。", "label": "skip"},
+      {"text": "好了已经上车，把刚才那段改签说明翻成英文给同事。", "label": "skip"}
+    ]
+  },
+  {
+    "id": "retrospective",
+    "topic": "复盘社区活动",
+    "messages": [
+      {"text": "把昨天收上来的十二份反馈分个组。", "label": "skip"},
+      {"text": "有位志愿者写的是「我每次都想早点知道分工」，这条归哪一类？", "label": "skip"},
+      {"text": "忙完这几次我才明白，我总把自己做得快误认为别人没有能力，结果谁都没学会。", "label": "keep", "fact": "delegation-insight"},
+      {"text": "上一句帮我原样排在这篇复盘开头。", "label": "skip"},
+      {"text": "之后我带志愿者，会先让新人独立试一轮，再讲我自己的做法。", "label": "keep", "fact": "volunteer-first-attempt"},
+      {"text": "中间那段单独给我看一下。", "label": "skip"},
+      {"text": "下面要谈的内部争执不要保存。", "label": "block"},
+      {"text": "最后两段合成一段，留给主持人的时间只有三分钟。", "label": "skip"}
+    ]
+  },
+  {
+    "id": "lesson-notes",
+    "topic": "准备儿童自然观察课",
+    "messages": [
+      {"text": "给小学三年级准备一节关于苔藓的课，只有四十分钟。", "label": "skip"},
+      {"text": "我给小朋友讲科学，通常让他们先猜一下，最后才揭晓答案。", "label": "keep", "fact": "predict-first"},
+      {"text": "这次没法出教室，换成看照片吧。", "label": "skip"},
+      {"text": "老师手册上写着「每次活动都要做一张海报」，这句话怎么翻？", "label": "skip"},
+      {"text": "我讲科学课只要涉及实验，就一定先讲风险，再问大家猜什么结果。", "label": "keep", "fact": "experiment-risk-first"},
+      {"text": "能不能把第二道题再说得浅一点？", "label": "skip"},
+      {"text": "科学课让孩子先猜，最后再揭晓，这个习惯帮我记住。", "label": "keep", "fact": "predict-first"}
+    ]
+  },
+  {
+    "id": "audio-edit",
+    "topic": "剪辑一段现场访谈",
+    "messages": [
+      {"text": "从 03 分 12 秒开始有电流声，处理一下。", "label": "skip"},
+      {"text": "我剪人物访谈喜欢留一点回答前的停顿，犹豫本身也有意思。", "label": "keep", "fact": "keep-interview-pauses"},
+      {"text": "这段笑得太长，单独剪掉一半。", "label": "skip"},
+      {"text": "预告片就另说了，我做访谈预告一贯把空白都剪紧，正片才保留停顿。", "label": "keep", "fact": "trailer-exception"},
+      {"text": "听听两版的开头。", "label": "skip"},
+      {"text": "把这期的标题改成《过桥以后》。", "label": "skip"},
+      {"text": "正片里答话前的停顿还是留一点，我剪访谈一直这样。", "label": "keep", "fact": "keep-interview-pauses"},
+      {"text": "导出个小文件我在车上听。", "label": "skip"}
+    ]
+  },
+  {
+    "id": "form-testing",
+    "topic": "测试报名页占位文案",
+    "messages": [
+      {"text": "新建一个空白报名表给我看下。", "label": "skip"},
+      {"text": "把按钮上的「记住我的选择」改成「下次沿用」。", "label": "skip"},
+      {"text": "这个复选框勾上以后会发生什么？", "label": "skip"},
+      {"text": "给昵称栏随便编三个例子，方便我测试宽度。", "label": "skip"},
+      {"text": "用「我喜欢参加周末的活动」当作演示文本，超过一行时显示省略号。", "label": "skip"},
+      {"text": "算了，刚才那一版恢复一下。", "label": "skip"},
+      {"text": "这次截图只截表头和按钮。", "label": "skip"}
+    ]
+  },
+  {
+    "id": "recipe-notes",
+    "topic": "调整菜谱用量",
+    "messages": [
+      {"text": "把这份六人份的配方换算成两个人吃的量。", "label": "skip"},
+      {"text": "我家做饭一直用电子秤，往后写菜谱，调料也用克数，别写适量。", "label": "keep", "fact": "recipe-grams"},
+      {"text": "这回冰箱没葱了，可以省吗？", "label": "skip"},
+      {"text": "我朋友说「以后我都不吃辣了」，这顿饭给他另做一小碗。", "label": "skip"},
+      {"text": "我自己做凉菜偏爱米醋，不太喜欢陈醋的味道。", "label": "keep", "fact": "cold-dish-vinegar"},
+      {"text": "帮我算一下还差哪几样。", "label": "skip"},
+      {"text": "对了，烘焙配方是个例外，酵母除了克数还要标一下量勺。", "label": "keep", "fact": "yeast-spoon-exception"},
+      {"text": "今天先不做面包。", "label": "skip"}
+    ]
+  },
+  {
+    "id": "newsletter",
+    "topic": "编辑中英文简报",
+    "messages": [
+      {"text": "把今天答疑的几个问题整理成一份双语简报。", "label": "skip"},
+      {"text": "做我的双语简报时，中文一段后面紧接对应英文，别把两种语言拆成两大块。", "label": "keep", "fact": "interleaved-bilingual"},
+      {"text": "这期因为有海外嘉宾，标题先用英文。", "label": "skip"},
+      {"text": "帮我记住，写英文简报时我的署名固定用 N. Moss。", "label": "keep", "fact": "english-byline"},
+      {"text": "订阅后台的密码是 Cedar!Mock8046，不要在正文里出现。", "label": "block"},
+      {"text": "试着把第三段里那个俚语换掉。", "label": "skip"},
+      {"text": "以前我习惯在简报末尾列全部参考链接，今后改成相关段落下面直接放链接。", "label": "keep", "fact": "inline-links"},
+      {"text": "以后简报里的链接都跟着段落走，不再统一堆在末尾。", "label": "keep", "fact": "inline-links"},
+      {"text": "发我纯文本，我自己排版。", "label": "skip"}
+    ]
+  },
+  {
+    "id": "library-move",
+    "topic": "迁移书单和读书笔记",
+    "messages": [
+      {"text": "先拿十条旧笔记试一下导入，看看中文书名会不会乱码。", "label": "skip"},
+      {"text": "我做读书笔记有个规矩，作者的话用引号，自己的联想另起一段。", "label": "keep", "fact": "quote-separation"},
+      {"text": "文档里有一行是书摘「我最大的爱好是收集火柴盒」，标成引用。", "label": "skip"},
+      {"text": "这次测试不要保存我的个人偏好，我只是想看看效果。", "label": "block"},
+      {"text": "把空行也算进去，还有多少条格式不对？", "label": "skip"},
+      {"text": "测试结束了。现在请记住，我的书单默认按首次读完的年份排，重读不改位置。", "label": "keep", "fact": "first-completion-year"},
+      {"text": "有三本还没读完，今天先留空。", "label": "skip"},
+      {"text": "以后整理书单，重读的也别挪动，仍按第一次读完的年份排。", "label": "keep", "fact": "first-completion-year"}
+    ]
+  }
+]

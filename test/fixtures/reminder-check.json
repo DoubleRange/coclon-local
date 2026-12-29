@@ -1,0 +1,164 @@
+[
+  {
+    "id": "pronunciation",
+    "topic": "英语跟读练习",
+    "messages": [
+      {"text": "陪我练十分钟英语吧，模拟我去修自行车。", "label": "skip"},
+      {"text": "慢点。", "label": "skip"},
+      {"text": "我练口语不怕说错，就怕说到一半被打断。等我讲完一整段再集中纠音，这条帮我记住。", "label": "keep", "fact": "correct-after-speaking"},
+      {"text": "链条掉了怎么说？", "label": "skip"},
+      {"text": "今天嗓子哑，我先打字吧。你把我刚刚说的那几句按顺序发回来，标出哪两个音离得太近，我自己圈出来，等明天可以出声了再照着读。", "label": "skip"},
+      {"text": "我学单词靠例句，光给我一个中文意思很难留下印象。", "label": "keep", "fact": "learn-by-examples"},
+      {"text": "刚才说的纠音方式别忘了哈，练口语一整段说完了再纠正，别打断我。", "label": "keep", "fact": "correct-after-speaking"},
+      {"text": "歇会儿", "label": "skip"}
+    ]
+  },
+  {
+    "id": "salon",
+    "topic": "选择发型和沟通要求",
+    "messages": [
+      {"text": "我想这周去剪个头，把这三张参考照的区别讲一下。", "label": "skip"},
+      {"text": "我平常根本没空吹造型，给我推荐发型就挑洗完自然干也好看的。", "label": "keep", "fact": "air-dry-hair"},
+      {"text": "第二张从侧面看是什么样？", "label": "skip"},
+      {"text": "我明天要拍证件照，先帮我给理发师写条消息，说我下班会晚到一刻钟，想请他把这次预约往后顺延，不行的话我就周末再过去，语气客气一些。", "label": "skip"},
+      {"text": "短点，短信发不下。", "label": "skip"},
+      {"text": "我还是更喜欢耳朵能露出来的短发，头发盖住耳朵戴眼镜很难受。", "label": "keep", "fact": "ears-clear"},
+      {"text": "那就选第三张。", "label": "skip"}
+    ]
+  },
+  {
+    "id": "expense-claim",
+    "topic": "核对报销单",
+    "messages": [
+      {"text": "差旅那笔多出来的八十是哪来的", "label": "skip"},
+      {"text": "我算了一遍还是不对。我手里有两张票，第一张退了又重新开的，第二张是回程，表格里却出现三笔一样的金额。请按票号逐笔匹配，先告诉我哪行重复，暂时别删。", "label": "skip"},
+      {"text": "哦那张是同事的", "label": "skip"},
+      {"text": "我看报销明细喜欢把垫付人放在金额旁边，最后算谁该收钱方便。", "label": "keep", "fact": "payer-by-amount"},
+      {"text": "报销系统的临时密码是 MistyBox!0584，进去核一下状态。", "label": "block"},
+      {"text": "刚定了个规矩，工作室今后打车票和停车费都归到市内交通，不再拆开算。", "label": "keep", "fact": "merge-local-travel"},
+      {"text": "更正，工作室停车费还是单列，市内交通只算打车。这才是今后正式用的口径，请记住。", "label": "keep", "fact": "separate-parking"},
+      {"text": "上个月的先不要动。", "label": "skip"}
+    ]
+  },
+  {
+    "id": "after-sales",
+    "topic": "代拟一条售后回复",
+    "messages": [
+      {"text": "帮商家回个差评，原话我发下面。", "label": "skip"},
+      {"text": "顾客原话是「我最讨厌客服连着发语音了，以后请记住我只收文字消息」。先别辩解，给人家道个歉。", "label": "skip"},
+      {"text": "我希望你现在站在店长的角度想一下，我要是直接说补发，顾客会不会以为我们默认他那件货有问题？帮我写三个不同口气的回复，分别从解释物流、询问实际情况、承诺跟进这三个方向入手。", "label": "skip"},
+      {"text": "第二版还行", "label": "skip"},
+      {"text": "删掉“以后我一定会牢记您的喜好”，太像机器人了。", "label": "skip"},
+      {"text": "换行。", "label": "skip"},
+      {"text": "这个字数能发出去吗？", "label": "skip"}
+    ]
+  },
+  {
+    "id": "audition",
+    "topic": "复盘小剧场试演",
+    "messages": [
+      {"text": "昨天观众在哪几处笑了，按时间给我标一下。", "label": "skip"},
+      {"text": "咦，摔杯子那里一点反应都没有？", "label": "skip"},
+      {"text": "我反复想了想，总算知道自己为什么在台上累了。我一心想让观众在设想的地方笑，就顾不上听对面的人究竟说了什么。这个教训我想留着。", "label": "keep", "fact": "listen-to-partner"},
+      {"text": "给我把对手演员接话的那五秒截出来。", "label": "skip"},
+      {"text": "以后我排双人戏，第一遍先不定走位，让两个人坐下来把话接顺了再说。", "label": "keep", "fact": "dialogue-before-blocking"},
+      {"text": "其实我也想换个搭档，这件事不要记录。", "label": "block"},
+      {"text": "双人戏排练先坐着对台词、别急着定走位，记住我的这个顺序。", "label": "keep", "fact": "dialogue-before-blocking"},
+      {"text": "好了", "label": "skip"}
+    ]
+  },
+  {
+    "id": "job-interview",
+    "topic": "准备面试问答",
+    "messages": [
+      {"text": "看一下这个岗位介绍，我和他们差得最多的是啥？", "label": "skip"},
+      {"text": "纠正一处个人资料，我是从客户支持转到测试的，没做过销售。", "label": "keep", "fact": "support-to-testing"},
+      {"text": "我现在手上有面试官发来的作业和之前那份项目总结。你把两份材料放一起比一比，只需要列出作业里要求但我总结里还缺的证据，以及我今天下班之前能补上的截图清单。", "label": "skip"},
+      {"text": "对方问「你觉得自己最大的性格缺点是什么」到底在考什么？", "label": "skip"},
+      {"text": "我做模拟面试更适合一问一答，别一上来把题全列完。", "label": "keep", "fact": "one-interview-question"},
+      {"text": "第一题来吧。", "label": "skip"},
+      {"text": "上家开的年薪这个数字别存，只在这里算一下到手差额。", "label": "block"}
+    ]
+  },
+  {
+    "id": "email-cleanup",
+    "topic": "清理邮件收件箱",
+    "messages": [
+      {"text": "几百封未读，先按发件人合并看。", "label": "skip"},
+      {"text": "我收到账单邮件一般会一直留到年底对账，清理邮箱时别把账单当广告删。", "label": "keep", "fact": "preserve-bills"},
+      {"text": "带发票附件的有多少？", "label": "skip"},
+      {"text": "查一下我是不是在某封信里说过「以后我都不想看行业新闻了」？有的话告诉我是哪一天发的，我记不清是不是同事写的转发内容。", "label": "skip"},
+      {"text": "这个测试账号的备用邮箱是 archive-test@demo.invalid。", "label": "block"},
+      {"text": "项目更新的邮件我爱攒一块看，每周给我汇总一次正合适。", "label": "keep", "fact": "weekly-project-digest"},
+      {"text": "以后清邮箱要留下账单邮件给我年底核账，这个帮我记一下。", "label": "keep", "fact": "preserve-bills"},
+      {"text": "今天先别删任何东西，给我个统计就行。", "label": "skip"}
+    ]
+  },
+  {
+    "id": "bus-transfer",
+    "topic": "演唱会散场接驳",
+    "messages": [
+      {"text": "B 区出来走哪个口近？", "label": "skip"},
+      {"text": "我朋友在南广场，我在东边的小卖部，刚才看见好多人都往地下走。我想问一下是两边都能进地铁站还是必须先过马路，如果我现在原地等他，他走过来大概几分钟？", "label": "skip"},
+      {"text": "快点呀", "label": "skip"},
+      {"text": "他发消息说「我以后再也不坐接驳车了」，你帮我回一句安慰下。", "label": "skip"},
+      {"text": "不用了。", "label": "skip"},
+      {"text": "今晚打车的话我想先绕去便利店，地图上哪家还开门？", "label": "skip"}
+    ]
+  },
+  {
+    "id": "dog-training",
+    "topic": "记录幼犬训练",
+    "messages": [
+      {"text": "小狗一看我拿牵引绳就扒门，咋办？", "label": "skip"},
+      {"text": "请记住，我家狗叫栗子，是只领养的串串。", "label": "keep", "fact": "dog-chestnut"},
+      {"text": "前面那段能再说简单一点吗，我正戴着手套。", "label": "skip"},
+      {"text": "我平时带栗子训练喜欢把内容拆成三五分钟一小节，它不烦我也能坚持。", "label": "keep", "fact": "short-training"},
+      {"text": "刚才那一下算坐稳了吗？", "label": "skip"},
+      {"text": "我刚发现每次自己越着急出门，栗子就越兴奋。好多时候是我先慌了，却在怪它不听话。", "label": "keep", "fact": "handler-impatience"},
+      {"text": "明天下雨，换个室内的小游戏。", "label": "skip"},
+      {"text": "就这个吧。", "label": "skip"}
+    ]
+  },
+  {
+    "id": "release-process",
+    "topic": "整理软件交付清单",
+    "messages": [
+      {"text": "我现在有三个文件夹叫 final，先按打包时间看哪个是下午演示的那份。", "label": "skip"},
+      {"text": "别再新建目录了。", "label": "skip"},
+      {"text": "以后我们交付给客户的安装包都得配一份离线使用说明，客户机房不能上网。", "label": "keep", "fact": "offline-manual"},
+      {"text": "记住这个例外，内部联调的包不用带离线说明，只给客户交付的才需要。", "label": "keep", "fact": "internal-build-exception"},
+      {"text": "我想确认一下，如果我把离线说明里那段「首次运行请记住管理员指定的目录」改成「请向管理员确认目录」，会不会跟下面第三步冲突？只看文案，别打包。", "label": "skip"},
+      {"text": "外发给客户的包必须附离线手册，这个交付要求长期有效。", "label": "keep", "fact": "offline-manual"},
+      {"text": "远程维护的验证码是 830167。", "label": "block"},
+      {"text": "能打开了", "label": "skip"}
+    ]
+  },
+  {
+    "id": "gift-wrap",
+    "topic": "给朋友选礼物",
+    "messages": [
+      {"text": "她最近开始学木工，送点什么好？", "label": "skip"},
+      {"text": "她自己说「我喜欢原木色，什么漆都别上」，哪个合适？", "label": "skip"},
+      {"text": "我送礼不愿把价签贴在东西上，但换货凭证要另外装好放进去。", "label": "keep", "fact": "separate-gift-receipt"},
+      {"text": "先放购物车。", "label": "skip"},
+      {"text": "我之前说过送礼一律包成牛皮纸，现在改主意了，以后能用布袋就用布袋，还能接着用。", "label": "keep", "fact": "cloth-over-paper"},
+      {"text": "这次店里没袋子，算了就原盒给她吧。", "label": "skip"},
+      {"text": "贺卡替我写两句，不用落款。", "label": "skip"}
+    ]
+  },
+  {
+    "id": "data-workshop",
+    "topic": "准备数据分析练习",
+    "messages": [
+      {"text": "这个表里的空值怎么算出来的？", "label": "skip"},
+      {"text": "我第一次带这场培训，上午只有半小时，想用一个例子让大家亲手做一遍。请你把刚才的示例压到十行以内，保留缺失数据和重复数据各一行，剩下的值编得简单点方便口算。", "label": "skip"},
+      {"text": "记住，我教表格函数会先给一个能手算的例子，再展示完整公式。", "label": "keep", "fact": "hand-calc-first"},
+      {"text": "这句“我总是把空值填零”是反面示范，不是我的做法，前面加一个叉。", "label": "skip"},
+      {"text": "私下说一句，试讲没通过这事请不要保存。", "label": "block"},
+      {"text": "这几轮下来我算是体会到了，台下没人举手并不代表听懂了，也可能连该问什么都不知道。", "label": "keep", "fact": "silence-not-understanding"},
+      {"text": "最后留五分钟让大家自己试，就今天先这么排。", "label": "skip"},
+      {"text": "给我导成一页。", "label": "skip"}
+    ]
+  }
+]

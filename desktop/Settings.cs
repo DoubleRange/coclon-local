@@ -41,7 +41,12 @@ namespace Coclon {
             view.Children.Add(ListLine(Txt("免打扰时段"),setQuiet,6));
             view.Children.Add(Space(Heading("识别",19),20,0,11));
             view.Children.Add(Line(0,0));
-            var api=Go(model==null?"仅本机":Flat(model.Model,26)+(model.DecisionSince>0?" · 百炼决策":model.AutoRoute?" · 后台归类":model.Multi?" · 多轮识别":model.Since>0?" · 按需整理":" · 手动使用"),ModelSettings,"muted","ChevronRight");
+            var decisionLabel=" · 百炼决策";
+#if DEV
+            bool accountMode=account!=null && model!=null && model.Workspace=="account-preview";
+            if(accountMode)decisionLabel=" · 免费决策";
+#endif
+            var api=Go(model==null?"仅本机":Flat(model.Model,26)+(model.DecisionSince>0?decisionLabel:model.AutoRoute?" · 后台归类":model.Multi?" · 多轮识别":model.Since>0?" · 按需整理":" · 手动使用"),ModelSettings,"muted","ChevronRight");
             Id(api,"configure-model","自定义模型 API");
             view.Children.Add(ListLine(Txt("自定义模型 API"),api));
             var second=Go(secondModel==null?"添加":ModelLabel(secondModel),()=>ModelSettings(true),"muted","ChevronRight");
@@ -64,11 +69,19 @@ namespace Coclon {
                 await Reload(true);
             });};
             advanced.Children.Add(ListLine(Col(Txt("暂存其他 Agent 的上一条"),Hint("仅适用于已接入的新版事件，回复视客户端支持而定。")),recentToggle));
+            string issue=modelError;
+#if DEV
+            if(accountMode && !Paused) {
+                if(account.IsStatusMessage(issue) || issue=="请重新连接可可龙账号。")issue="";
+                var action=account.Connected?Go("刷新额度",RefreshAccountQuota,"muted","RefreshCw"):
+                    Go("重新连接",ModelSettings,"muted","ChevronRight");
+                Id(action,"account-quota-action");
+                if(account.Connected)action.ToolTip="只查询账号额度，不发送消息或调用模型。";
+                view.Children.Add(ListLine(Hint(account.Summary),action,4));
+            }else
+#endif
             if(model!=null && model.DecisionSince>0) {
                 var decisionStatus="百炼先判断，"+ModelLabel(model)+" 整理入选内容。你确认后才保存。";
-#if DEV
-                if(account!=null)decisionStatus="今日免费决策剩余 "+account.Remaining+" 次 · 多台设备共享";
-#endif
                 if(modelError=="" && !Paused)view.Children.Add(Hint(decisionStatus));
             }else if(rankState=="ready")view.Children.Add(Hint("已启用本机提醒排序。"));
             if((model==null || model.DecisionSince==0) && (rankState=="error" || (rankState=="missing" && model!=null && model.Multi)))
@@ -83,7 +96,7 @@ namespace Coclon {
                 await Reload(true);
             });};
             view.Children.Add(ListLine(Col(Txt("发现本机技能"),Hint("检查 Agent 的技能目录，导入前由你确认。")),discover));
-            if(modelError!="")view.Children.Add(Space(Txt(modelError,13,"warm"),6));
+            if(issue!="")view.Children.Add(Space(Txt(issue,13,"warm"),6));
             view.Children.Add(Space(Heading("本机资料",19),20,0,11));
             view.Children.Add(Line(0,3));
             var backup=Go("",BackupDialog,"muted","ChevronRight");Id(backup,"vault","备份与恢复");
@@ -93,10 +106,24 @@ namespace Coclon {
             var folder=Btn("打开文件夹",()=>OpenFolder(Bundle.Home),"muted","FolderOpen");
             view.Children.Add(ListLine(Txt("资料目录"),folder,7));
             var quit=Btn("退出可可龙",Quit,"muted");Id(quit,"quit");
-            var license=Tiny("可可龙  1.11.1",()=>OpenFolder(System.IO.Path.Combine(Bundle.Runtime,"vendor")),"Info");
+            var license=Tiny("可可龙  1.12.0",()=>OpenFolder(System.IO.Path.Combine(Bundle.Runtime,"vendor")),"Info");
             license.ToolTip="查看开源组件许可";
             view.Children.Add(Space(Apart(AtLeft(license),quit),20));
         }
+#if DEV
+        async Task RefreshAccountQuota(){
+            var previous=model;
+            if(Paused || previous==null || previous.Workspace!="account-preview" || !account.Connected)return;
+            try{
+                await account.Status(System.Threading.CancellationToken.None);
+                if(model==previous && account.IsStatusMessage(modelError))modelError="";
+            }catch {
+                if(model==previous && !exiting && page=="settings" && account.Connected)
+                    Say("额度刷新失败，请稍后重试。");
+            }
+            if(model==previous && !exiting && page=="settings")await Reload(true);
+        }
+#endif
         static void OpenFolder(string path){
             Process.Start(new ProcessStartInfo{FileName=path,UseShellExecute=true,Verb="open"});
         }

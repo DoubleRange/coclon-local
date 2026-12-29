@@ -18,12 +18,15 @@ namespace Coclon {
             const string basic="# 我的研究方法\n\n- 阅读原文\n- **保留例外** 📝";
             var path=Path.Combine(Bundle.Home,"export.md");
             WriteMarkdown(path,DocumentMarkdown(row));
-            Checks.Assert(File.ReadAllText(path)==basic+"\n\n## 适用条件\n\n撰写综述\n\n## 例外\n\n经典理论\n",
+            Checks.Assert(File.ReadAllText(path)==basic+"\n\n**适用条件** 撰写综述\n\n**例外** 经典理论\n",
                 "Markdown export contains only approved document fields");
+            row["when"]="";
+            Checks.Assert(DocumentMarkdown(row)==basic+"\n\n**例外** 经典理论\n",
+                "exception alone stays attached to the rule without adding a heading");
             row["when"]=" ";row.Remove("except");
             WriteMarkdown(path,DocumentMarkdown(row));
             Checks.Assert(File.ReadAllText(path)==basic+"\n" && File.ReadAllBytes(path)[0]==(byte)'#',
-                "Markdown skips empty headings and replaces a file as UTF-8 without BOM");
+                "Markdown skips empty fields and replaces a file as UTF-8 without BOM");
             bool failed=false;
             try {WriteMarkdown(path,"\ud800");} catch(EncoderFallbackException){failed=true;}
             Checks.Assert(failed && File.ReadAllText(path)==basic+"\n","failed export preserves the existing file");

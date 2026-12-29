@@ -14,15 +14,29 @@ $account=$type.GetMethod('Preview').Invoke($null,$null)
 if(!$account){throw 'Local fixture address required'}
 $ct=[Threading.CancellationToken]::None
 function Send-Result($Value){[Console]::WriteLine((ConvertTo-Json -InputObject $Value -Compress -Depth 9))}
-try{
+function Connect-Preview {
+  if($account.Connected){throw 'Account still connected'}
   $url=$account.Begin().GetAwaiter().GetResult()
   if ($account.Claim($ct).GetAwaiter().GetResult()){throw 'Connected before approval'}
   Send-Result @{url=$url}
   if([Console]::ReadLine() -ne 'approved'){throw 'Login not completed'}
   if(!$account.Claim($ct).GetAwaiter().GetResult()){throw 'Grant not approved'}
   Send-Result @{remaining=$account.Remaining}
+}
+try{
+  Connect-Preview
   while($line=[Console]::ReadLine()){
     if($line -eq 'disconnect'){break}
+    if($line -eq 'status'){
+      $ok=$true
+      try{$null=$account.Status($ct).GetAwaiter().GetResult()}catch{$ok=$false}
+      Send-Result @{ok=$ok;connected=$account.Connected;remaining=$account.Remaining;summary=$account.Summary}
+      continue
+    }
+    if($line -eq 'reconnect'){
+      Connect-Preview
+      continue
+    }
     $job=ConvertFrom-Json -InputObject $line
     try{
       $decision=$account.Decide($job.body,$job.id,$ct).GetAwaiter().GetResult()

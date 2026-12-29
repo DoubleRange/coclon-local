@@ -23,6 +23,8 @@ try {
     if($LASTEXITCODE -ne 0){throw 'Daily workflow failed. See .local/check/everyday.json.'}
     & node scripts/measure.mjs
     if($LASTEXITCODE -ne 0){throw 'Classification check failed'}
+    & node --disable-warning=ExperimentalWarning scripts/score.mjs
+    if($LASTEXITCODE -ne 0){throw 'Conversation evaluation failed. See .local/check/experience.json.'}
     & python -B scripts/check-agents.py 2>&1 | Tee-Object (Join-Path $check 'agents.log')
     if($LASTEXITCODE -ne 0){throw 'Desktop SDK failed'}
     & node --disable-warning=ExperimentalWarning scripts/check-codex.mjs $codexPath 2>&1 | Tee-Object (Join-Path $check 'codex.log')

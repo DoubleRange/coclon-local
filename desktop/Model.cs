@@ -304,7 +304,7 @@ namespace Coclon {
                 if(!exiting && model==service && !cancel.IsCancellationRequested){
                     modelError=selecting?"百炼决策未完成，未交给整理接口。请检查登录和额度。":"整理未完成，可从「上一条」手动重试。";
 #if DEV
-                    if(selecting && account!=null)
+                    if(selecting && account!=null && service.Workspace=="account-preview")
                         modelError=failure is InvalidOperationException?failure.Message:"免费决策未完成，未发送到整理接口。";
 #endif
                 }
@@ -453,7 +453,8 @@ namespace Coclon {
 #if DEV
             if(account!=null){
                 judge.Content="用可可龙账号免费判断";
-                decisionHint="跨设备共享每日额度。入选后使用上方整理接口，费用由该接口决定。";
+                if(!second && model!=null && model.Workspace=="account-preview")judge.IsChecked=true;
+                decisionHint="免费决策用完即停。仅入选内容交给上方接口整理，整理可能收费。";
             }
 #endif
             Id(judge,"model-judge",judge.Content.ToString());
@@ -532,6 +533,7 @@ namespace Coclon {
                     string extra=next.Documents?"匹配到相关文档时，还会发送一篇当前正文（含仅自己可见的正文）和本次输入，生成修订稿。不附私人备注和历史原话。":"";
 #if DEV
                     if(account!=null){
+                        newConsent=newConsent || !account.Connected || model.Workspace!="account-preview";
                         if(newConsent && !Confirm(dialog,"新输入经本机隐私过滤后，由可可龙转交百炼判断，含普通指令和个人自述。过滤可能遗漏。入选片段和相关场景名发给 "+next.Host+" 整理。"+extra+"整理接口可能收费，免费决策额度用完即停。","连接可可龙账号"))return;
                         message.Text="请在浏览器中确认连接。";
                         next.Workspace=await account.Connect(()=>dialog.IsVisible);
