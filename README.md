@@ -2,7 +2,7 @@
 
 让不同的 AI Agent 用上你确认过的偏好、资料和技能。平时可可龙留在 Windows 托盘里，遇到值得留下的内容才会提醒你。
 
-**[下载 Windows x64 版](https://github.com/DoubleRange/coclon-local/releases/download/v1.11.1/coclon-local-1.11.1-windows-x64.zip)**　·　[版本与校验值](https://github.com/DoubleRange/coclon-local/releases/tag/v1.11.1)　·　[Agent 接入](docs/agents.md)　·　[English](README.en.md)
+**[下载 Windows x64 版](https://github.com/DoubleRange/coclon-local/releases/download/v1.13.0/coclon-local-1.13.0-windows-x64.zip)**　·　[版本与校验值](https://github.com/DoubleRange/coclon-local/releases/tag/v1.13.0)　·　[Agent 接入](docs/agents.md)　·　[English](README.en.md)
 
 <p align="center">
   <img src="docs/images/24-private.png" width="345" alt="后台提示是否要记住这个审美偏好，默认隐藏正文">
@@ -11,17 +11,17 @@
 
 比如，剪片时你对第一个 Agent 说「以后做生活短片，转场时尽量保留自然的现场声」。你可以在提醒里补一句「人物对白除外」，确认归属并选择「已授权 Agent」。已连接且允许读取的第二个 Agent 能查到修改后的说法。可在本机核对原话，其他 Agent 看不到私人依据。
 
-## 1.13.0 · 本地候选版
+## 1.13.0 · 让不同 Agent 按任务查找资料
 
-在「连接与项目 → 开启上下文」选中需要查资料的 Agent，点「开启只读」。接入后不必逐个选项目，原有提醒保持原样。保存一条偏好时选择「已授权 Agent」并核对名单。已有的共享资料可以在编辑时单独增加读者。
+在「连接与项目 → 开启上下文」选择 Codex、Claude Code、Cursor、Hermes Agent 或 DeepSeek Harness，点「开启只读」。重启所选客户端并按提示启用。接入时无需选项目，原有提醒保持原样。保存偏好时选择「已授权 Agent」并核对名单。已有的共享资料可以在编辑时单独增加读者。
 
 比如你在一个 Agent 里确认了文献筛选标准，在另一个里说「帮我找几篇相关论文」。接手的 Agent 可以按任务查到这条标准。改做论文排版时应跳过它。是否主动查、如何使用仍由 Agent 决定。见[按任务查资料](docs/task-recall.md)和[五种客户端实测](docs/context-clients.md)。
 
-## 1.12.0 · 本地验证
+### 一并更新的提醒和评测
 
 本机判断会多留意日常说法里提到的惯例、理由、例外和改口。可能多提醒几次，仍由你确认。已获授权的 Agent 可以用具体任务查找你共享的偏好，详见[跨 Agent 检索](docs/task-recall.md)。只开提醒时不改变 Agent 的工作流。
 
-新版测试分别统计漏掉多少、有几次提醒真的包含新信息、换 Agent 后有没有用对。见[评测方法和已知不足](docs/evaluation.md)。[账号免费决策](docs/account-preview.md)仍处在隔离联调阶段。页面顶部下载链接指向已发布的正式版。
+新版测试分别统计漏掉多少、有几次提醒真的包含新信息、换 Agent 后有没有用对。见[评测方法和已知不足](docs/evaluation.md)。[账号免费决策](docs/account-preview.md)仍处在隔离联调阶段。
 
 ## 1.11.1 · 在弹窗里读完整建议
 
@@ -52,7 +52,7 @@
 
 使用本机判断时，合格的「请记住」请求无需等回复。普通建议通常在本轮结束后提醒。个人资料默认隐藏正文。一分钟内多条建议可能合并或延后。[检查接入和提醒状态](docs/agents.md)
 
-**接入时无需选项目。** 提醒覆盖已确认的 Agent 今后各本机项目的新输入。需要读取或主动提交资料，可点「资料工具（可选）」另行授权，主动提交默认关闭。只接一个客户端时，点它旁边的「开启提醒」。归类可修改，新项目要经你确认才会创建。
+**接入时无需选项目。** 提醒覆盖已确认的 Agent 今后各本机项目的新输入。只需查询时点「开启上下文」。如果还需要 Agent 主动提交建议，可以在「资料工具（可选）」另行授权，主动提交默认关闭。归类可修改，新项目要经你确认才会创建。
 
 ![点击连接 Agent 后自动检测本机客户端，项目管理默认折叠](docs/images/discovery.png)
 

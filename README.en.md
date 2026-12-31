@@ -2,11 +2,11 @@
 
 Keep your preferences, reference material and skills on Windows. An agent can suggest a change. You decide what to save, what to edit and which agents can read the result.
 
-**[Download for Windows x64](https://github.com/DoubleRange/coclon-local/releases/download/v1.11.1/coclon-local-1.11.1-windows-x64.zip)** · [Release and checksum](https://github.com/DoubleRange/coclon-local/releases/tag/v1.11.1) · [简体中文](README.md)
+**[Download for Windows x64](https://github.com/DoubleRange/coclon-local/releases/download/v1.13.0/coclon-local-1.13.0-windows-x64.zip)** · [Release and checksum](https://github.com/DoubleRange/coclon-local/releases/tag/v1.13.0) · [简体中文](README.md)
 
-The local 1.13.0 candidate adds a read-only setup for five [tested command-line clients](docs/context-clients.md). Select **连接与项目 → 开启上下文** and confirm the clients. Restart them and review any prompts. Choose **已授权 Agent** when saving an entry. You can add a new reader to an existing shared entry in the editor. The agent decides whether to look up the task. This setup leaves reminder settings alone.
+Version 1.13.0 adds read-only lookup for [Codex, Claude Code, Cursor, Hermes Agent and DeepSeek Harness](docs/context-clients.md). Select **连接与项目 → 开启上下文** and confirm the clients. Restart them and review any prompts. Choose **已授权 Agent** when saving an entry. You can add a new reader to an existing shared entry in the editor. The agent decides whether to look up the task. This setup leaves reminder settings alone.
 
-The [evaluation](docs/evaluation.md) reports missed information, repeated reminders and retrieval mistakes separately. Account quotas are still limited to isolated development builds. The download above remains the published version.
+The [evaluation](docs/evaluation.md) reports missed information, repeated reminders and retrieval mistakes separately. Account quotas are still limited to isolated development builds.
 
 In 1.11.1, **设置 → 后台提醒 → 提醒正文 → 完整显示** lets desktop reminders show full text, including personal entries. Long content scrolls inside the reminder. Agent permissions stay unchanged. The default still hides personal text.
 
@@ -23,9 +23,9 @@ The desktop interface is in Simplified Chinese. The offline rules focus on short
 
 1. Extract the ZIP and launch `可可龙.exe`. The app requires Windows x64 and .NET Framework 4.8 or later. Node.js is bundled. The executable is unsigned.
 2. Select **连接 Agent** and choose **开启提醒** for one client or **开启全部提醒** for all detected clients. Confirm the list, restart each client and review its permissions. Leave COCLON running in the tray.
-3. Desktop reminders install no model tools. To share confirmed entries separately, open **资料工具（可选）**. Proposals from the model require explicit opt-in. Existing tool grants remain unchanged until revoked.
-4. Ask the first agent to use `coclon_propose`. Open **查看建议**, make any edits, review the suggested project, select **已授权 Agent** and check the list of readers and click **确认入库**. The default is **仅自己** (private).
-5. Ask the second agent to query the approved text with `coclon_recall`. Revoking access blocks future reads. It cannot retrieve copies already sent to an agent.
+3. To let another agent look up approved entries, choose **开启上下文** and confirm **开启只读**. Only enable proposals under **资料工具（可选）** if you want the agent to submit suggestions.
+4. When a reminder appears, select **查看建议**, edit the entry and review the suggested project. To share it, select **已授权 Agent**, check the list of readers and click **确认入库**. The default is **仅自己** (private).
+5. Start a related task with the second agent. If it skips the lookup, ask it to use `coclon_recall`. Retrieved material may reach the agent’s model. Revoking access blocks future reads. It cannot retrieve copies already sent to an agent.
 
 ## Last message
 
